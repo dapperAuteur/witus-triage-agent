@@ -20,6 +20,130 @@ recording descriptions (LAST).**
 
 ---
 
+## 0. Run it yourself first: exact commands (macOS, Homebrew Postgres, no Docker)
+
+Copy each block into Terminal exactly as written. Every block starts with a `cd`, so it does not matter where
+your terminal was before. Lines that start with `#` are notes; Terminal ignores them. "Expected" lines show
+what a working step prints. This section uses Postgres **14**; if step 1 shows a different number, use that
+number everywhere you see `14`.
+
+### 0.1 One-time setup
+
+```bash
+# 1. Which Postgres do you have?
+brew list --versions | grep postgresql
+#    Expected: postgresql@14 14.x   (the number after the @ is the one to use)
+
+# 2. Start it
+brew services start postgresql@14
+#    Expected: ==> Successfully started `postgresql@14`
+
+# 3. Check that it answers
+pg_isready
+#    Expected: /tmp:5432 - accepting connections
+
+# 4. Make the course database
+createdb durable_hitl
+#    Expected: no output at all. "already exists" is also fine.
+
+# 5. Go to the course folder. Everything after this runs here, never at the repo root.
+cd ~/Code_NOiCloud/ai-builds/claude/lang-chain/witus-triage-agent/docs/course/module-0-durable-hitl
+
+# 6. Make the Python 3.11 environment. Skip 6 and 7 if `ls .venv` already lists files.
+uv venv -p 3.11
+#    Expected: Using CPython 3.11.x ... Creating virtual environment at: .venv
+#    If it says 3.14 (or anything but 3.11), run: rm -rf .venv   then run step 6 again.
+
+# 7. Install the pinned packages into it
+uv pip install -r requirements.txt
+#    Expected: a list of packages ending in "Installed N packages"
+```
+
+You do **not** need a `.env` file. The notebook's defaults already point at `durable_hitl` on this machine.
+Make one only for the optional Lesson 4, with a real LangSmith key (see 0.6).
+
+### 0.2 Open the notebook
+
+```bash
+cd ~/Code_NOiCloud/ai-builds/claude/lang-chain/witus-triage-agent/docs/course/module-0-durable-hitl
+source .venv/bin/activate
+jupyter notebook durable-hitl-quickstart.ipynb
+```
+
+Your browser opens the notebook. Leave this Terminal window open; it is running Jupyter.
+Run the cells from the top with **Shift+Enter** (runs a cell and moves to the next one).
+
+What you should see, in order:
+
+| Where | Expected output |
+|---|---|
+| First code cell (env) | `DB_URI : postgresql://localhost:5432/durable_hitl?sslmode=disable` and `LANGSMITH_API_KEY : (unset — Lesson 4 will skip)` |
+| Lesson 1, second process | `[step2/memory] X  STATE LOST — no checkpoint for thread 'crash-test-mem'.` |
+| Lesson 2, setup cell | `PostgresSaver connected and tables created (setup() is idempotent).` |
+| Lesson 2, second process | `[step2/postgres] OK resumed across the crash -> EXECUTED: ...` |
+| Lesson 2, database peek | `durable-demo-1       6 checkpoints` (on a fresh database) |
+| Lesson 3, last code cell | `after resume, side_effects = ['ran', 'ran'] <- it ran TWICE` |
+| Lesson 4 | `LANGSMITH_API_KEY not set — skipping.` (expected without a key) |
+
+Each crash-test cell first prints a `LangChainPendingDeprecationWarning ... allowed_objects` message. It is
+harmless and expected; read past it.
+
+### 0.3 Start clean again (before every rerun and every recording take)
+
+1. In the browser: **Kernel** menu, then **Restart Kernel and Clear Outputs of All Cells...**, then confirm.
+   If your menu words differ: **Kernel**, **Restart Kernel**, then **Edit**, **Clear Outputs of All Cells**.
+2. In a **second** Terminal window (the first one is running Jupyter):
+
+```bash
+dropdb --if-exists durable_hitl && createdb durable_hitl
+#    Expected: no output.
+```
+
+Skip this and Lesson 2 runs against the old thread, so the counts and messages will not match the table above.
+
+### 0.4 When you are done
+
+```bash
+# In the Terminal running Jupyter: press Control+C twice. Then:
+deactivate
+brew services stop postgresql@14
+cd ~/Code_NOiCloud/ai-builds/claude/lang-chain/witus-triage-agent/docs/course/module-0-durable-hitl
+git checkout -- durable-hitl-quickstart.ipynb
+#    Jupyter saves cell outputs into the notebook file; this throws those away so git stays clean.
+```
+
+### 0.5 If something goes wrong
+
+| You see | Why | Fix |
+|---|---|---|
+| `No available formula with the name "postgresql@N"` | `N` was a placeholder | Use your number from step 1, for example `postgresql@14` |
+| `error: File not found: requirements.txt` | You are at the repo root | Run step 5 (`cd` into the course folder), then retry |
+| `Using CPython 3.14` (or not 3.11) after `uv venv` | No version was given | `rm -rf .venv`, then `uv venv -p 3.11` |
+| A `.venv` folder at the repo root | `uv venv` ran in the wrong folder | From the repo root: `rm -rf .venv` (it is git-ignored; the course one is separate) |
+| `pg_isready` says `no response` | Postgres is not running | `brew services restart postgresql@14`, wait 5 seconds, run `pg_isready` again |
+| `createdb: error: database "durable_hitl" already exists` | It was made before | Nothing to fix; carry on |
+| `role "<your name>" does not exist` | Postgres was set up under another user name | Run `psql -l` and note the Owner column. Create a `.env` in the course folder with one line: `DB_URI=postgresql://<owner>@localhost:5432/durable_hitl?sslmode=disable` |
+| `jupyter: command not found` | The course environment is not active | Run the three lines in 0.2 again |
+| `ModuleNotFoundError: No module named 'langgraph'` | Jupyter started from a different Python | Close Jupyter (Control+C twice) and run the three lines in 0.2 again |
+| `connection refused` or `OperationalError` in Lesson 2 | Postgres stopped, or the database is missing | Steps 2 to 4 of 0.1, then rerun from Lesson 2 |
+| Lesson 2 counts or messages differ from 0.2 | A previous run's thread is still in the database | Do 0.3, then run from the top |
+| The notebook opens at `localhost:8889` instead of `8888` | Another Jupyter is still running | Fine as is; or close the other one |
+
+### 0.6 Optional: Lesson 4 with LangSmith
+
+Only if you have a real LangSmith key. In the course folder, create a file named `.env` with these three lines,
+then restart the kernel (0.3 step 1) and run from the top:
+
+```
+LANGSMITH_TRACING=true
+LANGSMITH_API_KEY=<your real key>
+LANGSMITH_PROJECT=quickstart-durable-hitl-demo
+```
+
+Do not copy `.env.example` with a placeholder key in it: tracing would try to log in with a fake key.
+
+---
+
 ## 1. Production specs
 
 | Spec | Value |
@@ -46,8 +170,12 @@ recording descriptions (LAST).**
 - **Editor:** DaVinci Resolve (free): chapters, captions, end card.
 
 ### 2.2 Environment prep (the demo must be deterministic)
-- [ ] Clean Python 3.11 venv: `pip install -r requirements.txt` (or `uv venv && uv pip install -r requirements.txt`).
-- [ ] **Postgres up and EMPTY (no Docker):** `brew services start postgresql@N` (your installed version),
+Exact commands for every step below are in section 0.
+- [ ] Work from this folder, not the repo root: `cd docs/course/module-0-durable-hitl`. Make a Python 3.11 venv
+      there: `uv venv -p 3.11 && uv pip install -r requirements.txt` (the pinned versions were tested on 3.11;
+      a plain `uv venv` may pick a newer Python).
+- [ ] **Postgres up and EMPTY (no Docker):** `brew services start postgresql@14` (the number is your installed version;
+      `brew list | grep postgresql` shows it),
       then `dropdb --if-exists durable_hitl && createdb durable_hitl` so the `checkpoints` table
       starts empty (the Lesson 2 SQL count reads clean).
 - [ ] Expect one LangChain deprecation warning (`allowed_objects`) at the top of each crash-test cell's output
