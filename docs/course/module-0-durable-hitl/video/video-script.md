@@ -46,8 +46,11 @@ recording descriptions (LAST).**
 - **Editor:** DaVinci Resolve (free): chapters, captions, end card.
 
 ### 2.2 Environment prep (the demo must be deterministic)
-- [ ] Clean Python 3.11 venv: `pip install -r requirements.txt` (or `uv venv && uv pip install -r requirements.txt`).
-- [ ] **Postgres up and EMPTY (no Docker):** `brew services start postgresql@N` (your installed version),
+- [ ] Work from this folder, not the repo root: `cd docs/course/module-0-durable-hitl`. Make a Python 3.11 venv
+      there: `uv venv -p 3.11 && uv pip install -r requirements.txt` (the pinned versions were tested on 3.11;
+      a plain `uv venv` may pick a newer Python).
+- [ ] **Postgres up and EMPTY (no Docker):** `brew services start postgresql@14` (the number is your installed version;
+      `brew list | grep postgresql` shows it),
       then `dropdb --if-exists durable_hitl && createdb durable_hitl` so the `checkpoints` table
       starts empty (the Lesson 2 SQL count reads clean).
 - [ ] Expect one LangChain deprecation warning (`allowed_objects`) at the top of each crash-test cell's output
