@@ -7,7 +7,7 @@ A 30–45 minute, single-notebook Quickstart. You will run a human-in-the-loop
 (HITL) LangGraph agent that pauses on `interrupt()`, watch it **lose the paused
 state** when the process restarts under the default in-memory checkpointer, then
 swap in `PostgresSaver` and watch the **exact same thread resume across a real
-process restart**. Four lessons, one notebook, one `docker compose up`.
+process restart**. Four lessons, one notebook, one local Postgres. No Docker needed.
 
 This is a **Quickstart**: a tour of *one* product surface: LangGraph's
 `PostgresSaver` checkpointer paired with `interrupt()`. It is action-first. Every
@@ -36,7 +36,7 @@ teach. We are **not** covering:
   is `docs/lessons/03-tools-and-approval.md`.
 - **An observability essay.** Lesson 4 is "find the run, see it's continuous,"
   not a tracing tutorial (`docs/lessons/04-observability.md` is the essay).
-- **Cloud-hosted Postgres / production hardening.** Local `docker-compose` only.
+- **Cloud-hosted Postgres / production hardening.** One local Postgres only.
 - **The reflection-loop pattern**: that is the Foundation course
   (`wanderlearn-field-reporter`).
 - **The per-agent RAG pattern**: that is the Project course
@@ -73,7 +73,7 @@ top to bottom.
 | Lesson | ~Time | The surface does something |
 |:--|:--:|:--|
 | **1. The crash test** | 5 min | Run the HITL agent with `MemorySaver`, pause on `interrupt()`, kill the process, try to resume in a fresh process: **the state is gone.** |
-| **2. Swap to the Postgres checkpointer** | 10 min | `docker compose up -d`, swap `MemorySaver → PostgresSaver` (≈10 lines), rerun the same crash test: **the fresh process resumes the thread.** |
+| **2. Swap to the Postgres checkpointer** | 10 min | Point `DB_URI` at your local Postgres, swap `MemorySaver → PostgresSaver` (≈10 lines), rerun the same crash test: **the fresh process resumes the thread.** |
 | **3. Durable interrupt patterns** | 10 min | *What* lives in the checkpointer vs in memory; why an `interrupt()` node must re-run from its first line and stay idempotent; the real rule taken from the triage codebase. |
 | **4. Verify in LangSmith** | 5 min | Find the interrupted thread, confirm the resume is stitched into **one continuous trace** across the crash. |
 
@@ -102,10 +102,14 @@ footage)" and filmed as bonus footage in [`video/video-script.md`](./video/video
 # 1. Python deps (3.11+). A virtualenv is recommended.
 pip install -r requirements.txt
 
-# 2. Start a local Postgres (used from Lesson 2 on) — pick ONE option below.
+# 2. Start a local Postgres and make the course database (used from Lesson 2 on).
+#    Homebrew shown; see "Pick a Postgres" below for Postgres.app or Docker.
+brew services start postgresql@16   # or whichever postgresql@N you have installed
+createdb durable_hitl
 
-# 3. (Optional, for Lesson 4) copy env and add your LangSmith key.
-cp .env.example .env   # then edit LANGSMITH_API_KEY (and DB_URI if needed)
+# 3. Copy env. DB_URI already points at durable_hitl on localhost; add your
+#    LangSmith key only if you want Lesson 4.
+cp .env.example .env
 
 # 4. Launch the notebook.
 jupyter notebook durable-hitl-quickstart.ipynb
@@ -115,45 +119,42 @@ You need **Python 3.11+** and **a local Postgres**. You do **not** need an LLM
 API key. LangSmith is optional: the notebook runs without it; Lesson 4 is the
 only part that uses it, and it fails soft if the key is missing.
 
-### Pick a Postgres (no Docker Desktop required)
+### Pick a Postgres (no Docker required)
 
 The notebook only cares about the `DB_URI` connection string: *anything* serving
-Postgres at that URI works. Docker Desktop dropped support for older macOS, so
-here are three Docker-Desktop-free paths:
-
-**Option A: Docker engine via Colima** (keeps the `docker compose` flow as-is;
-good on macOS where Docker Desktop is unsupported):
-```bash
-brew install colima docker docker-compose
-colima start
-docker compose up -d --wait          # uses this dir's docker-compose.yml
-# (if `docker compose` isn't found, use the hyphenated `docker-compose up -d`)
-```
-
-**Option B: Postgres.app** (native macOS, zero containers, least friction):
-1. Download from https://postgresapp.com, move to Applications, click **Initialize**.
-2. Skip the compose step. Set this in `.env`:
-   ```bash
-   DB_URI=postgresql://localhost:5432/postgres?sslmode=disable
-   ```
+Postgres at that URI works. The default in `.env.example` is
+`postgresql://localhost:5432/durable_hitl?sslmode=disable`, a database named
+`durable_hitl` on a native local server. Homebrew and Postgres.app serve Postgres
+under your macOS username with trust auth on localhost, so no password is needed.
 The notebook's `make_checkpointer("postgres")` runs `setup()` and creates the
-checkpoint tables in that database for you.
+checkpoint tables for you. Tested with PostgreSQL 14 on 2026-12-01; 14 or newer works.
 
-**Option C: Homebrew Postgres**:
+**Option A: Homebrew Postgres** (the default path):
 ```bash
-brew install postgresql@16 && brew services start postgresql@16
-# then set DB_URI in .env as in Option B
+brew install postgresql@16          # skip if you already have a postgresql@N
+brew services start postgresql@16
+createdb durable_hitl
 ```
 
-Default credentials in `.env.example` (`postgres:postgres@localhost:5432`) match
-Option A's `docker-compose.yml`. For Options B and C, override `DB_URI` in `.env`
-as shown: those serve Postgres under your macOS username with trust auth on
-localhost, so no password is needed.
+**Option B: Postgres.app** (native macOS app, no Homebrew):
+1. Download from https://postgresapp.com, move to Applications, click **Initialize**.
+2. Run `createdb durable_hitl` (Postgres.app's command-line tools must be on your PATH;
+   the app's docs show how), or create the database from the app's `psql`.
+
+**Option C: Docker** (optional; only if you already use it). `docker compose up -d --wait`
+starts the container in `docker-compose.yml`. Then set
+`DB_URI=postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable` in `.env`.
+
+**Clean slate between runs** (what the video's pre-flight uses):
+```bash
+dropdb --if-exists durable_hitl && createdb durable_hitl
+```
+With Docker instead: `docker compose down -v && docker compose up -d --wait`.
 
 ### Forking this into your own repo
 
-Everything in this directory is self-contained and MIT-licensed. Copy the four
-files (the notebook, `docker-compose.yml`, `requirements.txt`, and
+Everything in this directory is self-contained and MIT-licensed. Copy the three
+files (the notebook, `requirements.txt`, and
 [`migration-checklist.md`](./migration-checklist.md)) into your own project and
 you have a working durable-HITL starter. The migration checklist walks you
 through pointing it at your own agent.

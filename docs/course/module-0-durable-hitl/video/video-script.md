@@ -46,13 +46,17 @@ recording descriptions (LAST).**
 - **Editor:** DaVinci Resolve (free): chapters, captions, end card.
 
 ### 2.2 Environment prep (the demo must be deterministic)
-- [ ] Clean Python 3.11 venv: `pip install -r requirements.txt`.
-- [ ] **Postgres up and EMPTY:** `docker compose down -v && docker compose up -d --wait`
-      so the `checkpoints` table starts empty (the Lesson 2 SQL count reads clean).
+- [ ] Clean Python 3.11 venv: `pip install -r requirements.txt` (or `uv venv && uv pip install -r requirements.txt`).
+- [ ] **Postgres up and EMPTY (no Docker):** `brew services start postgresql@N` (your installed version),
+      then `dropdb --if-exists durable_hitl && createdb durable_hitl` so the `checkpoints` table
+      starts empty (the Lesson 2 SQL count reads clean).
+- [ ] Expect one LangChain deprecation warning (`allowed_objects`) at the top of each crash-test cell's output
+      (checked 2026-12-01 with the pinned versions; `PYTHONWARNINGS=ignore` does not hide it). It is harmless:
+      scroll past it on camera or trim it in the edit.
 - [ ] `.env` with a **dedicated** `LANGSMITH_PROJECT=quickstart-durable-hitl-demo`
       so the Lesson 4 run list isn't polluted by prior runs.
 - [ ] Run the whole notebook ONCE off-camera to warm caches and confirm green.
-      Then **restart the kernel** and `docker compose down -v && up` for the take,
+      Then **restart the kernel** and rerun the `dropdb`/`createdb` line for the take,
       so on-camera execution starts from zero.
 - [ ] Editor font ≥ 16pt, high-contrast theme, hide bookmarks bar, full-screen
       the browser. Cursor highlight ON.
@@ -81,7 +85,7 @@ Timecodes are the **edited** cut. `[V]` = voiceover, `[CAM]` = on-camera,
 > "Your human-in-the-loop agent pauses for approval, the worker restarts — and
 > the paused request is just… gone. In the next ten minutes I'll show you that
 > failure happening live, then fix it with about ten lines and a Postgres
-> checkpointer. Python, one notebook, one `docker compose up`. Let's break it
+> checkpointer. Python, one notebook, one local Postgres. Let's break it
 > first."
 
 *Cut to screen. Title card (violet-on-slate, 1.5s): the course title + "What this
@@ -119,7 +123,7 @@ is NOT: no TypeScript, no alt checkpointers, no eval, no auth — durability onl
 
 ### 2:30–5:30 · Lesson 2: Swap to the Postgres checkpointer  `[V]` + `[SCR]`  *(Chapter: "The 10-line fix")*
 
-> "Lesson 2 — and we're staying local: docker-compose Postgres, no cloud, no
+> "Lesson 2 — and we're staying local: Postgres on this laptop, no cloud, no
 > production hardening. The *only* thing changing is the checkpointer."
 
 `[SCR]` Scroll to the swap markdown; highlight the 6-line `PostgresSaver` block.
@@ -228,7 +232,7 @@ highlight ON. Each shot below is one continuous capture; edit points are in §4.
 
 ### SR-0 · Setup state (pre-roll, not in final cut)
 - Browser full-screen, notebook open at the title cell, kernel freshly
-  restarted, `docker compose` freshly `down -v && up`. Confirm the title cell's
+  restarted, `durable_hitl` freshly dropped and recreated. Confirm the title cell's
   scope-NOT list is visible. *Not narrated; used only to verify a clean start.*
 
 ### SR-1 · Lesson 1, the graph (0:30–1:15)
