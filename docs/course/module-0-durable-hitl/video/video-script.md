@@ -478,3 +478,29 @@ violet-on-slate identity and logo variant `04-orbit-type` per
 [`docs/STYLEGUIDE.md`](../../../STYLEGUIDE.md). If a Rise Wellness callout
 appears anywhere in the end card, the disclaimer text is **byte-identical** to
 the brand package, never paraphrased.
+
+---
+*More Notes, Shutting Down, and Resetting Repo*
+* That folder already has a working Python 3.11 environment with everything installed; I built it for the recording. So you don't need to install anything.
+
+Run it yourself
+
+# 1. Remove the empty venv you just made at the repo root (it's git-ignored)
+cd ~/Code_NOiCloud/ai-builds/claude/lang-chain/witus-triage-agent
+rm -rf .venv
+
+# 2. Start Postgres and make the course database
+brew services start postgresql@14
+createdb durable_hitl
+
+# 3. Go to the course folder and open the notebook
+cd docs/course/module-0-durable-hitl
+cp .env.example .env
+source .venv/bin/activate
+jupyter notebook durable-hitl-quickstart.ipynb
+The notebook opens in your browser.
+
+Running cells: Shift+Enter runs a cell and moves to the next one.
+Starting over: to get the clean state the video starts from, restart the kernel (Kernel menu), then in a terminal run dropdb --if-exists durable_hitl && createdb durable_hitl.
+When you're done: stop Jupyter with Ctrl+C twice, and stop Postgres with brew services stop postgresql@14.
+Running it saves outputs into the notebook file, so git status will show it as changed. Discard that before you commit anything with git checkout -- durable-hitl-quickstart.ipynb.
