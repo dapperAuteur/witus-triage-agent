@@ -12,3 +12,4 @@ _ci_executed.ipynb
 
 # Local env
 .env
+.venv/
