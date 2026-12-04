@@ -69,7 +69,8 @@ const ACTIONS: { name: string; blurb: string }[] = [
   },
   {
     name: "escalate_sms",
-    blurb: "Text the operator: this one is urgent and shouldn't wait.",
+    blurb:
+      "Text the operator: this one is urgent and shouldn't wait. Only for billing issues and abuse; anything else becomes a draft for you.",
   },
   {
     name: "file_in_kb",
@@ -238,6 +239,13 @@ export default function HelpPage() {
                 Rejected / Failed
               </strong>: you declined it, or the action hit an error.
             </li>
+            <li>
+              <strong className="font-medium text-red-600 dark:text-red-400">
+                Needs attention
+              </strong>: one of the agent&apos;s model calls failed, so the run
+              shows a safe default (an &ldquo;other&rdquo; category, no action,
+              or a blank draft). Read the message yourself before deciding.
+            </li>
           </ul>
           <p className={body}>
             Tip: it&apos;s built for phones. You can sweep the queue from
@@ -273,8 +281,9 @@ export default function HelpPage() {
             <li>
               <strong className="font-medium text-slate-900 dark:text-slate-100">
                 Audit trail
-              </strong>: a time-stamped log of everything that happened, plus a link to
-              the full technical trace if you ever need it.
+              </strong>: a time-stamped log of everything that happened, with
+              each decision naming who made it, plus a link to the full
+              technical trace if you ever need it.
             </li>
           </ul>
         </section>

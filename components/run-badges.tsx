@@ -1,4 +1,6 @@
 import { Badge, type BadgeTone } from "@/components/ui/badge";
+import { failedSoftNodes } from "@/agent/fail-soft";
+import type { Classification, ProposedAction } from "@/agent/schemas";
 
 /** Title-case a snake_case domain value: "pending_approval" -> "Pending approval". */
 function humanize(value: string): string {
@@ -48,5 +50,26 @@ const HEALTH_TONE: Record<string, BadgeTone> = {
 export function ProductHealthBadge({ status }: { status: string }) {
   return (
     <Badge tone={HEALTH_TONE[status] ?? "slate"}>{humanize(status)}</Badge>
+  );
+}
+
+/**
+ * "Needs attention" when an LLM node fell back to its fail-soft default
+ * (agent/fail-soft.ts): the run is in the queue, but what it shows is a
+ * default, not the agent's work. Renders nothing for a healthy run.
+ */
+export function NeedsAttentionBadge({
+  classification,
+  proposedAction,
+}: {
+  classification: Classification | null;
+  proposedAction?: ProposedAction | null;
+}) {
+  const nodes = failedSoftNodes({ classification, proposedAction });
+  if (nodes.length === 0) return null;
+  return (
+    <Badge tone="red">
+      Needs attention: {nodes.map((n) => n.replace(/_/g, " ")).join(", ")} failed
+    </Badge>
   );
 }

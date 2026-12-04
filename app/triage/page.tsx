@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { triageRuns, submissions } from "@/db/schema";
 import { RunList, type RunListItem } from "@/components/run-list";
@@ -17,13 +17,17 @@ export default async function TriageQueuePage() {
       id: triageRuns.id,
       status: triageRuns.status,
       classification: triageRuns.classification,
+      proposedAction: triageRuns.proposedAction,
       createdAt: triageRuns.createdAt,
       source: submissions.source,
       submitterName: submissions.submitterName,
     })
     .from(triageRuns)
     .innerJoin(submissions, eq(triageRuns.submissionId, submissions.id))
-    .where(eq(triageRuns.status, "pending_approval"))
+    // `approved` too: a run normally leaves `approved` within seconds, so one
+    // that stays there died mid-execute and needs a person (see the warning
+    // on its page).
+    .where(inArray(triageRuns.status, ["pending_approval", "approved"]))
     .orderBy(desc(triageRuns.createdAt));
 
   const runs: RunListItem[] = rows;

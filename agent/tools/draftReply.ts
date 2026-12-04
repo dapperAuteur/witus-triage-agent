@@ -10,7 +10,8 @@
  */
 import { tool } from "@langchain/core/tools";
 import { z } from "zod";
-import { buildChatModelWithFallback } from "../with-fallback";
+import { buildStructuredModelWithFallback } from "../with-fallback";
+import { DRAFT_FAILSOFT_CITATION_PREFIX } from "../fail-soft";
 import { TRIAGE_CATEGORIES } from "../schemas";
 
 export const DraftReplyInputSchema = z.object({
@@ -86,11 +87,11 @@ export async function runDraftReply({
   ].join("\n");
 
   try {
-    const model = (
-      await buildChatModelWithFallback({ node: "draft_reply", temperature: 0.3 })
-    ).withStructuredOutput(DraftReplyOutputSchema, {
-      name: "draft_reply",
-    });
+    const model = await buildStructuredModelWithFallback(
+      { node: "draft_reply", temperature: 0.3 },
+      DraftReplyOutputSchema,
+      { name: "draft_reply" },
+    );
     return await model.invoke([
       ["system", SYSTEM_PROMPT],
       ["human", userMessage],
@@ -100,7 +101,7 @@ export async function runDraftReply({
     return {
       draft:
         "(Automated draft generation failed. Please write this reply manually.)",
-      citations: [`draft_reply error: ${message}`],
+      citations: [`${DRAFT_FAILSOFT_CITATION_PREFIX} ${message}`],
     };
   }
 }

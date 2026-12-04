@@ -8,6 +8,7 @@ import {
   RunStatusBadge,
   CategoryBadge,
   ProductHealthBadge,
+  NeedsAttentionBadge,
 } from "@/components/run-badges";
 import { ApprovalControls } from "@/components/approval-controls";
 import { getLangsmithRunUrl } from "@/lib/langsmith";
@@ -81,6 +82,10 @@ export default async function TriageRunPage({
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-semibold tracking-tight">Triage run</h1>
           <RunStatusBadge status={run.status} />
+          <NeedsAttentionBadge
+            classification={run.classification}
+            proposedAction={run.proposedAction}
+          />
         </div>
         <p className="mt-1 font-mono text-xs text-slate-500">{run.id}</p>
         {langsmithUrl && (
@@ -201,6 +206,24 @@ export default async function TriageRunPage({
         </Card>
       )}
 
+      {/* Stuck after approval: the claim moved it out of pending_approval, but
+          execute never recorded a result (a crash or a timeout). Not
+          re-approvable on purpose, so a text can't go out twice (W4). */}
+      {run.status === "approved" && !run.execution && (
+        <Card as="section" ariaLabel="Approved but not finished">
+          <CardLabel>Approved, but not finished</CardLabel>
+          <p className="mt-2 text-sm text-slate-700 dark:text-slate-300">
+            This run was approved but never recorded a result, so the action
+            may or may not have happened. It can&apos;t be approved again, so
+            nothing runs twice. Check the audit trail
+            {run.proposedAction?.type === "escalate_sms"
+              ? " and your phone for the text"
+              : ""}{" "}
+            before doing it by hand.
+          </p>
+        </Card>
+      )}
+
       {/* Outcome (once decided) */}
       {run.approval && (
         <Card as="section" ariaLabel="Outcome">
@@ -218,6 +241,16 @@ export default async function TriageRunPage({
                   : ""}
               </p>
             )}
+            {run.execution?.delivery && (
+              <p>
+                Text: {run.execution.delivery.replace(/_/g, " ")}
+                {run.execution.providerMessageId && (
+                  <span className="ml-1 font-mono text-xs text-slate-500">
+                    message {run.execution.providerMessageId}
+                  </span>
+                )}
+              </p>
+            )}
           </div>
         </Card>
       )}
@@ -233,6 +266,12 @@ export default async function TriageRunPage({
               </span>
               <span className="text-slate-700 dark:text-slate-300">
                 {entry.event}
+                {readString(entry.payload, "decidedBy") && (
+                  <span className="text-slate-500">
+                    {" "}
+                    by {readString(entry.payload, "decidedBy")}
+                  </span>
+                )}
               </span>
             </li>
           ))}

@@ -1,7 +1,7 @@
 import "server-only";
 import { Command } from "@langchain/langgraph";
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { submissions, triageRuns, triageAuditLog } from "@/db/schema";
@@ -16,6 +16,8 @@ import {
   type RawSubmission,
 } from "@/agent/schemas";
 import type { TriageState } from "@/agent/state";
+import { failedSoftNodes, type FailSoftNode } from "@/agent/fail-soft";
+import { actionIdempotencyKey } from "@/agent/idempotency";
 
 /**
  * Triage run orchestration — the bridge between the HTTP routes and the graph.
@@ -89,6 +91,12 @@ async function writeAudit(
 export interface StartRunResult {
   runId: string;
   status: TriageRun["status"];
+  /**
+   * LLM nodes that fell back to their fail-soft default. Non-empty means the
+   * run reached the queue but is not healthy: no heartbeat, a `degraded`
+   * audit row, and a "Needs attention" badge on the dashboard.
+   */
+  degraded: FailSoftNode[];
 }
 
 /** Store the submission, open a run, and drive the graph to the approval gate. */
@@ -207,12 +215,28 @@ export async function startRun(input: StartRunInput): Promise<StartRunResult> {
         }
         span.setAttribute("triage.status", "pending_approval");
 
-        // Better Stack heartbeat — successful processing runs ONLY. A missed
-        // heartbeat is the dead-run alarm, so failure paths stay silent.
-        // Never throws; costs at most its short timeout (lib/heartbeat.ts).
-        await pingRunHeartbeat();
+        // A run whose classify / propose / draft fell back to its fail-soft
+        // default is in the queue but is NOT healthy (guardrail gap W2): the
+        // operator is looking at a default, not the agent's work. Record it
+        // and keep the heartbeat silent, so a provider outage (or a broken
+        // fallback chain) trips the dead-run alarm instead of looking fine.
+        const degraded = failedSoftNodes(state);
+        if (degraded.length > 0) {
+          await writeAudit(runId, "degraded", { nodes: degraded });
+          span.setAttribute("triage.degraded", degraded.join(","));
+          console.error(
+            "[triage] run degraded run=%s nodes=%s",
+            runId,
+            degraded.join(","),
+          );
+        } else {
+          // Better Stack heartbeat: healthy processing runs ONLY. A missed
+          // heartbeat is the dead-run alarm, so failure and degraded paths
+          // stay silent. Never throws; costs at most its short timeout.
+          await pingRunHeartbeat();
+        }
 
-        return { runId, status: "pending_approval" };
+        return { runId, status: "pending_approval", degraded };
       } catch (err) {
         const message = err instanceof Error ? err.message : "unknown error";
         await db
@@ -222,17 +246,29 @@ export async function startRun(input: StartRunInput): Promise<StartRunResult> {
         await writeAudit(runId, "failed", { stage: "start", message });
         span.setAttribute("triage.status", "failed");
         markSpanError(span, err);
-        return { runId, status: "failed" };
+        return { runId, status: "failed", degraded: [] };
       }
     },
   );
 }
 
-/** Resume a paused run with the operator's decision and run it to the end. */
+/** Audit value when no signed-in identity reached the decision. */
+export const UNKNOWN_DECIDER = "unknown: no session identity at decision time";
+
+/**
+ * Resume a paused run with the operator's decision and run it to the end.
+ *
+ * `decidedBy` is the signed-in operator's email from the session (the routes
+ * pass `getOperatorEmail()`); it is written to the audit rows so every
+ * approval, edit and rejection names who made it. A missing identity is
+ * recorded as `UNKNOWN_DECIDER`, never left blank.
+ */
 export async function resumeRun(
   runId: string,
   decisionInput: ApprovalDecisionInput,
+  decidedBy: string | null,
 ): Promise<TriageRun> {
+  const decider = decidedBy && decidedBy.trim().length > 0 ? decidedBy : UNKNOWN_DECIDER;
   if (!UUID_RE.test(runId)) {
     throw new TriageRunError("not_found", "Run not found.");
   }
@@ -255,6 +291,33 @@ export async function resumeRun(
       `Run is already '${run.status}'; it cannot be decided again.`,
     );
   }
+
+  // Atomic claim (guardrail gap W4). The check above is a read; two approvals
+  // (a double click, a retry, two tabs) can both pass it. This conditional
+  // update lets exactly one of them move the run out of `pending_approval`
+  // before anything runs. It also survives a crash: a run that dies mid-
+  // execute stays `approved` (not `pending_approval`), so it cannot be
+  // approved again and text twice. A stuck `approved` run stays in the queue
+  // with a warning for the operator to check by hand.
+  const rejecting = decision.decision === "rejected";
+  const claimed = await db
+    .update(triageRuns)
+    .set({ status: rejecting ? "rejected" : "approved", updatedAt: new Date() })
+    .where(and(eq(triageRuns.id, runId), eq(triageRuns.status, "pending_approval")))
+    .returning({ id: triageRuns.id });
+  if (claimed.length === 0) {
+    throw new TriageRunError(
+      "conflict",
+      "Run was already decided by another request; it cannot be decided again.",
+    );
+  }
+  const actionType = run.proposedAction?.type ?? "no_action";
+  await writeAudit(runId, "claimed", {
+    decision: decision.decision,
+    decidedBy: decider,
+    action: actionType,
+    idempotencyKey: rejecting ? undefined : actionIdempotencyKey(runId, actionType),
+  });
 
   // Fresh trace by design: the operator decision lands hours after the start
   // run, and an hours-long trace is useless in Honeycomb. The shared
@@ -299,6 +362,7 @@ export async function resumeRun(
 
         await writeAudit(runId, rejected ? "rejected" : "executed", {
           decision: decision.decision,
+          decidedBy: decider,
           result: state.execution?.result,
         });
         span.setAttribute("triage.status", status);
@@ -310,7 +374,12 @@ export async function resumeRun(
           .set({ status: "failed", updatedAt: new Date() })
           .where(eq(triageRuns.id, runId))
           .returning();
-        await writeAudit(runId, "failed", { stage: "resume", message });
+        await writeAudit(runId, "failed", {
+          stage: "resume",
+          decision: decision.decision,
+          decidedBy: decider,
+          message,
+        });
         span.setAttribute("triage.status", "failed");
         markSpanError(span, err);
         return updated[0];
