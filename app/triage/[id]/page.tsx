@@ -201,6 +201,24 @@ export default async function TriageRunPage({
         </Card>
       )}
 
+      {/* Stuck after approval: the claim moved it out of pending_approval, but
+          execute never recorded a result (a crash or a timeout). Not
+          re-approvable on purpose, so a text can't go out twice (W4). */}
+      {run.status === "approved" && !run.execution && (
+        <Card as="section" ariaLabel="Approved but not finished">
+          <CardLabel>Approved, but not finished</CardLabel>
+          <p className="mt-2 text-sm text-slate-700 dark:text-slate-300">
+            This run was approved but never recorded a result, so the action
+            may or may not have happened. It can&apos;t be approved again, so
+            nothing runs twice. Check the audit trail
+            {run.proposedAction?.type === "escalate_sms"
+              ? " and your phone for the text"
+              : ""}{" "}
+            before doing it by hand.
+          </p>
+        </Card>
+      )}
+
       {/* Outcome (once decided) */}
       {run.approval && (
         <Card as="section" ariaLabel="Outcome">
@@ -216,6 +234,16 @@ export default async function TriageRunPage({
                 {run.execution.errorMessage
                   ? `: ${run.execution.errorMessage}`
                   : ""}
+              </p>
+            )}
+            {run.execution?.delivery && (
+              <p>
+                Text: {run.execution.delivery.replace(/_/g, " ")}
+                {run.execution.providerMessageId && (
+                  <span className="ml-1 font-mono text-xs text-slate-500">
+                    message {run.execution.providerMessageId}
+                  </span>
+                )}
               </p>
             )}
           </div>

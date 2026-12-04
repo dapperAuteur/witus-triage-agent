@@ -143,5 +143,15 @@ export const ExecutionSchema = z.object({
   executedAt: z.string(),
   result: z.enum(["success", "failed"]),
   errorMessage: z.string().optional(),
+  /**
+   * For `escalate_sms` only: what the SMS provider said. `sent` carries the
+   * provider's message id; `duplicate` means an earlier attempt with the same
+   * idempotency key already sent it; `dry_run` means nothing was sent (no key
+   * outside production) and the result is `failed`, never `success`.
+   */
+  delivery: z.enum(["sent", "duplicate", "dry_run"]).optional(),
+  providerMessageId: z.string().optional(),
+  /** Per run and action (agent/idempotency.ts); sent as X-Request-Id. */
+  idempotencyKey: z.string().optional(),
 });
 export type Execution = z.infer<typeof ExecutionSchema>;
