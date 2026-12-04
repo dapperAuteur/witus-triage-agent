@@ -145,7 +145,10 @@ npm run db:seed
 npm run dev          # http://localhost:3000
 ```
 
-`npm test` exercises the graph end to end (skipping live-LLM tests when no key is set).
+`npm test` runs offline: it never loads `.env.local`, clears credential variables, and blocks
+`fetch` and Postgres connections, so it cannot spend a model call, touch a database, or send a
+text. `npm run test:live` (`TRIAGE_LIVE_TESTS=1`) loads `.env.local` and runs the live-LLM and DB
+tests too.
 The PRD's target is clone-to-running in under 15 minutes. If it is slower for you, that
 is a real bug worth an issue.
 
@@ -388,7 +391,8 @@ The endpoint is public and unauthenticated, so it is written to give away nothin
 ## Testing
 
 ```bash
-npm test          # full suite (live-LLM + DB tests skip without keys)
+npm test          # offline suite: no .env.local, no network, no DB (see __tests__/setup.ts)
+npm run test:live # opt-in: loads .env.local, runs live-LLM + DB tests (TRIAGE_LIVE_TESTS=1)
 npm run eval      # classification accuracy on the 25-fixture set -> EVAL.md
 ```
 
