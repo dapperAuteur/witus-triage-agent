@@ -228,11 +228,23 @@ export async function startRun(input: StartRunInput): Promise<StartRunResult> {
   );
 }
 
-/** Resume a paused run with the operator's decision and run it to the end. */
+/** Audit value when no signed-in identity reached the decision. */
+export const UNKNOWN_DECIDER = "unknown: no session identity at decision time";
+
+/**
+ * Resume a paused run with the operator's decision and run it to the end.
+ *
+ * `decidedBy` is the signed-in operator's email from the session (the routes
+ * pass `getOperatorEmail()`); it is written to the audit rows so every
+ * approval, edit and rejection names who made it. A missing identity is
+ * recorded as `UNKNOWN_DECIDER`, never left blank.
+ */
 export async function resumeRun(
   runId: string,
   decisionInput: ApprovalDecisionInput,
+  decidedBy: string | null,
 ): Promise<TriageRun> {
+  const decider = decidedBy && decidedBy.trim().length > 0 ? decidedBy : UNKNOWN_DECIDER;
   if (!UUID_RE.test(runId)) {
     throw new TriageRunError("not_found", "Run not found.");
   }
@@ -299,6 +311,7 @@ export async function resumeRun(
 
         await writeAudit(runId, rejected ? "rejected" : "executed", {
           decision: decision.decision,
+          decidedBy: decider,
           result: state.execution?.result,
         });
         span.setAttribute("triage.status", status);
@@ -310,7 +323,12 @@ export async function resumeRun(
           .set({ status: "failed", updatedAt: new Date() })
           .where(eq(triageRuns.id, runId))
           .returning();
-        await writeAudit(runId, "failed", { stage: "resume", message });
+        await writeAudit(runId, "failed", {
+          stage: "resume",
+          decision: decision.decision,
+          decidedBy: decider,
+          message,
+        });
         span.setAttribute("triage.status", "failed");
         markSpanError(span, err);
         return updated[0];

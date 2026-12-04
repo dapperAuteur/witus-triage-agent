@@ -233,6 +233,12 @@ export default async function TriageRunPage({
               </span>
               <span className="text-slate-700 dark:text-slate-300">
                 {entry.event}
+                {readString(entry.payload, "decidedBy") && (
+                  <span className="text-slate-500">
+                    {" "}
+                    by {readString(entry.payload, "decidedBy")}
+                  </span>
+                )}
               </span>
             </li>
           ))}

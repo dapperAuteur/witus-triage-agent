@@ -273,8 +273,9 @@ export default function HelpPage() {
             <li>
               <strong className="font-medium text-slate-900 dark:text-slate-100">
                 Audit trail
-              </strong>: a time-stamped log of everything that happened, plus a link to
-              the full technical trace if you ever need it.
+              </strong>: a time-stamped log of everything that happened, with
+              each decision naming who made it, plus a link to the full
+              technical trace if you ever need it.
             </li>
           </ul>
         </section>

@@ -32,7 +32,8 @@ This is a *proposal*: it does not happen until you approve it.
 
 ## Audit trail
 
-A time-stamped log of everything that happened on the run, including any errors. If you
+A time-stamped log of everything that happened on the run, including any errors. Each
+decision names who made it (the signed-in email). If you
 ever need the deep technical view, there's a link to the full trace.
 
 ## Next
