@@ -16,6 +16,7 @@ import {
   type RawSubmission,
 } from "@/agent/schemas";
 import type { TriageState } from "@/agent/state";
+import { failedSoftNodes, type FailSoftNode } from "@/agent/fail-soft";
 
 /**
  * Triage run orchestration — the bridge between the HTTP routes and the graph.
@@ -89,6 +90,12 @@ async function writeAudit(
 export interface StartRunResult {
   runId: string;
   status: TriageRun["status"];
+  /**
+   * LLM nodes that fell back to their fail-soft default. Non-empty means the
+   * run reached the queue but is not healthy: no heartbeat, a `degraded`
+   * audit row, and a "Needs attention" badge on the dashboard.
+   */
+  degraded: FailSoftNode[];
 }
 
 /** Store the submission, open a run, and drive the graph to the approval gate. */
@@ -207,12 +214,28 @@ export async function startRun(input: StartRunInput): Promise<StartRunResult> {
         }
         span.setAttribute("triage.status", "pending_approval");
 
-        // Better Stack heartbeat — successful processing runs ONLY. A missed
-        // heartbeat is the dead-run alarm, so failure paths stay silent.
-        // Never throws; costs at most its short timeout (lib/heartbeat.ts).
-        await pingRunHeartbeat();
+        // A run whose classify / propose / draft fell back to its fail-soft
+        // default is in the queue but is NOT healthy (guardrail gap W2): the
+        // operator is looking at a default, not the agent's work. Record it
+        // and keep the heartbeat silent, so a provider outage (or a broken
+        // fallback chain) trips the dead-run alarm instead of looking fine.
+        const degraded = failedSoftNodes(state);
+        if (degraded.length > 0) {
+          await writeAudit(runId, "degraded", { nodes: degraded });
+          span.setAttribute("triage.degraded", degraded.join(","));
+          console.error(
+            "[triage] run degraded run=%s nodes=%s",
+            runId,
+            degraded.join(","),
+          );
+        } else {
+          // Better Stack heartbeat: healthy processing runs ONLY. A missed
+          // heartbeat is the dead-run alarm, so failure and degraded paths
+          // stay silent. Never throws; costs at most its short timeout.
+          await pingRunHeartbeat();
+        }
 
-        return { runId, status: "pending_approval" };
+        return { runId, status: "pending_approval", degraded };
       } catch (err) {
         const message = err instanceof Error ? err.message : "unknown error";
         await db
@@ -222,7 +245,7 @@ export async function startRun(input: StartRunInput): Promise<StartRunResult> {
         await writeAudit(runId, "failed", { stage: "start", message });
         span.setAttribute("triage.status", "failed");
         markSpanError(span, err);
-        return { runId, status: "failed" };
+        return { runId, status: "failed", degraded: [] };
       }
     },
   );

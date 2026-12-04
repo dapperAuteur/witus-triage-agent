@@ -1,18 +1,31 @@
 /**
- * Build a chat model for a node, with a provider-fallback chain.
+ * Build a structured-output model for a node, with a provider-fallback chain.
  *
  * When `TRIAGE_FALLBACK_PROVIDERS` is set (comma-separated provider names,
- * e.g. `openrouter,anthropic`), the primary model — chosen from the dashboard
- * settings — is wrapped with LangChain's built-in `withFallbacks([...])`.
- * If the primary throws (rate limit, 5xx, quota exhaustion), each fallback is
- * tried in order. Anthropic / Google appear here as the paid emergency tier
- * that catches a free-tier wall during a demo click.
+ * e.g. `openrouter,anthropic`), the primary model (chosen from the dashboard
+ * settings) gets a fallback chain: if it throws (rate limit, 5xx, quota
+ * exhaustion, unparseable output), each fallback is tried in order. Anthropic /
+ * Google appear here as the paid emergency tier that catches a free-tier wall
+ * during a demo click.
+ *
+ * ORDER MATTERS. In LangChain JS, `model.withFallbacks([...])` returns a
+ * `RunnableWithFallbacks`, which has no `withStructuredOutput` method. The old
+ * code built the chain first and called `withStructuredOutput` on the result,
+ * so with the env var set every classify / propose / draft call threw and
+ * failed soft (guardrail gap W2, task 21). The chain is now built AFTER
+ * structured output: `withStructuredOutput` is applied to the primary and to
+ * every fallback, and the structured runnables are chained. (The Python port
+ * gets this for free: `RunnableWithFallbacks` there forwards
+ * `with_structured_output`.)
  *
  * The accuracy eval intentionally calls `buildChatModel` directly (no
  * fallback) so a single run pins to one provider and the EVAL.md row records
  * exactly which model produced the score.
  */
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
+import type { BaseLanguageModelInput } from "@langchain/core/language_models/base";
+import type { Runnable } from "@langchain/core/runnables";
+import type { InteropZodType } from "@langchain/core/utils/types";
 import { getEnv } from "@/lib/env";
 import {
   buildChatModel,
@@ -54,21 +67,35 @@ export function parseFallbackProviders(
     });
 }
 
+/** The structured-output options every caller passes (`name` = tool name). */
+export interface StructuredOutputOptions {
+  name: string;
+}
+
 /**
- * Build the model for `opts.node`, wrapped with a fallback chain when
- * `TRIAGE_FALLBACK_PROVIDERS` is set. The primary is whatever the dashboard /
- * env override picks; the chain is the env list in order. If no chain is
- * configured, this returns the bare primary unchanged.
+ * Build the structured-output runnable for `opts.node`. With no fallback
+ * chain configured this is `primary.withStructuredOutput(schema, options)`.
+ * With a chain, each provider's model gets `withStructuredOutput` first and the
+ * results are chained, so the output stays parsed whichever provider answers.
  */
-export async function buildChatModelWithFallback(
+export async function buildStructuredModelWithFallback<
+  RunOutput extends Record<string, unknown>,
+>(
   opts: BuildChatModelOptions,
-): Promise<BaseChatModel> {
-  const primary = await buildChatModel(opts);
+  schema: InteropZodType<RunOutput>,
+  options: StructuredOutputOptions,
+): Promise<Runnable<BaseLanguageModelInput, RunOutput>> {
+  const structured = (model: BaseChatModel) =>
+    model.withStructuredOutput<RunOutput>(schema, options);
+
+  const primary = structured(await buildChatModel(opts));
   const chain = parseFallbackProviders(getEnv().TRIAGE_FALLBACK_PROVIDERS);
   if (chain.length === 0) return primary;
 
   const fallbacks = await Promise.all(
-    chain.map((provider) => buildChatModel({ ...opts, provider })),
+    chain.map(async (provider) =>
+      structured(await buildChatModel({ ...opts, provider })),
+    ),
   );
-  return primary.withFallbacks(fallbacks) as unknown as BaseChatModel;
+  return primary.withFallbacks(fallbacks);
 }

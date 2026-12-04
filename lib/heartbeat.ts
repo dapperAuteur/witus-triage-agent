@@ -5,7 +5,9 @@
  *
  * Contract:
  *   - Fires only at the end of a SUCCESSFUL processing run (lib/triage-runner.ts).
- *     Failure paths deliberately do not ping — the silence is the alert.
+ *     Failure paths deliberately do not ping — the silence is the alert. A run
+ *     where an LLM node fell back to its fail-soft default (agent/fail-soft.ts)
+ *     counts as degraded, not successful, and does not ping either.
  *   - Inert without `BETTERSTACK_HEARTBEAT_URL` (same guard pattern as the
  *     Sentry DSN and the Honeycomb key). Read from `process.env` directly, like
  *     the other observability vars, so this stays importable outside getEnv()'s

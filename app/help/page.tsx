@@ -238,6 +238,13 @@ export default function HelpPage() {
                 Rejected / Failed
               </strong>: you declined it, or the action hit an error.
             </li>
+            <li>
+              <strong className="font-medium text-red-600 dark:text-red-400">
+                Needs attention
+              </strong>: one of the agent&apos;s model calls failed, so the run
+              shows a safe default (an &ldquo;other&rdquo; category, no action,
+              or a blank draft). Read the message yourself before deciding.
+            </li>
           </ul>
           <p className={body}>
             Tip: it&apos;s built for phones. You can sweep the queue from
