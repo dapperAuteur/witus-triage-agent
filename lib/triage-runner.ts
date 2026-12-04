@@ -1,7 +1,7 @@
 import "server-only";
 import { Command } from "@langchain/langgraph";
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { submissions, triageRuns, triageAuditLog } from "@/db/schema";
@@ -17,6 +17,7 @@ import {
 } from "@/agent/schemas";
 import type { TriageState } from "@/agent/state";
 import { failedSoftNodes, type FailSoftNode } from "@/agent/fail-soft";
+import { actionIdempotencyKey } from "@/agent/idempotency";
 
 /**
  * Triage run orchestration — the bridge between the HTTP routes and the graph.
@@ -290,6 +291,33 @@ export async function resumeRun(
       `Run is already '${run.status}'; it cannot be decided again.`,
     );
   }
+
+  // Atomic claim (guardrail gap W4). The check above is a read; two approvals
+  // (a double click, a retry, two tabs) can both pass it. This conditional
+  // update lets exactly one of them move the run out of `pending_approval`
+  // before anything runs. It also survives a crash: a run that dies mid-
+  // execute stays `approved` (not `pending_approval`), so it cannot be
+  // approved again and text twice. A stuck `approved` run stays in the queue
+  // with a warning for the operator to check by hand.
+  const rejecting = decision.decision === "rejected";
+  const claimed = await db
+    .update(triageRuns)
+    .set({ status: rejecting ? "rejected" : "approved", updatedAt: new Date() })
+    .where(and(eq(triageRuns.id, runId), eq(triageRuns.status, "pending_approval")))
+    .returning({ id: triageRuns.id });
+  if (claimed.length === 0) {
+    throw new TriageRunError(
+      "conflict",
+      "Run was already decided by another request; it cannot be decided again.",
+    );
+  }
+  const actionType = run.proposedAction?.type ?? "no_action";
+  await writeAudit(runId, "claimed", {
+    decision: decision.decision,
+    decidedBy: decider,
+    action: actionType,
+    idempotencyKey: rejecting ? undefined : actionIdempotencyKey(runId, actionType),
+  });
 
   // Fresh trace by design: the operator decision lands hours after the start
   // run, and an hours-long trace is useless in Honeycomb. The shared
