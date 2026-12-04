@@ -13,6 +13,7 @@
  */
 import { escalateSms } from "../tools/escalateSms";
 import { tagAndFile } from "../tools/tagAndFile";
+import { smsEscalationAllowed } from "../schemas";
 import type { TriageState, TriageStateUpdate } from "../state";
 
 function asString(value: unknown, fallback: string): string {
@@ -42,6 +43,15 @@ export async function execute(state: TriageState): Promise<TriageStateUpdate> {
   try {
     switch (proposedAction.type) {
       case "escalate_sms": {
+        // Defense in depth for W3: propose already turns a disallowed
+        // escalate_sms into a draft, but a run proposed before that rule
+        // shipped (or a tampered checkpoint) must still not send a text.
+        const category = state.classification?.category;
+        if (!smsEscalationAllowed(category)) {
+          throw new Error(
+            `Refused: escalate_sms is not allowed for category "${category ?? "unknown"}". No text was sent.`,
+          );
+        }
         const result = await escalateSms.invoke({
           message: asString(
             payload.message,
