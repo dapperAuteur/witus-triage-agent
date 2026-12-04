@@ -19,7 +19,8 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ id: string }> },
 ): Promise<NextResponse> {
-  if (!(await getOperatorEmail())) {
+  const operatorEmail = await getOperatorEmail();
+  if (!operatorEmail) {
     return NextResponse.json({ ok: false }, { status: 401 });
   }
 
@@ -31,10 +32,14 @@ export async function POST(
   }
 
   try {
-    const run = await resumeRun(id, {
-      decision: "rejected",
-      operatorNote: parsed.data.operatorNote,
-    });
+    const run = await resumeRun(
+      id,
+      {
+        decision: "rejected",
+        operatorNote: parsed.data.operatorNote,
+      },
+      operatorEmail,
+    );
     return NextResponse.json({ ok: true, run });
   } catch (err) {
     if (err instanceof TriageRunError) {
