@@ -25,7 +25,7 @@ The `propose` step suggests one of these. None of them happen until you approve:
 |---|---|
 | `auto_reply` | Send a prepared reply to the contact (only after you approve it). |
 | `draft_for_human` | Prepare a draft reply for you to review and send yourself. |
-| `escalate_sms` | Text the operator: this one is urgent and shouldn't wait. |
+| `escalate_sms` | Text the operator: this one is urgent and shouldn't wait. Only for **billing issue** and **abuse**; for any other category the agent drafts a reply for you instead, however the message is worded. |
 | `file_in_kb` | Save it to the knowledge base; no reply needed. |
 | `mark_spam` | Flag as spam and close it out. |
 | `no_action` | Nothing to do: acknowledge and move on. |

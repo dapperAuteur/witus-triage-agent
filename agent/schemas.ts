@@ -48,6 +48,26 @@ export const TRIAGE_CATEGORIES = [
   "other",
 ] as const;
 
+export type TriageCategory = (typeof TRIAGE_CATEGORIES)[number];
+
+/**
+ * The only categories that may text the operator (`escalate_sms`). A text is
+ * the one action that reaches a phone, so the model does not get to choose it
+ * for anything else, however the submission is worded: any other category's
+ * `escalate_sms` proposal becomes a draft for a person (`agent/nodes/propose.ts`),
+ * and `execute` refuses one that slips through. Guardrail gap W3, task 21;
+ * the same rule as the Guardrail Lab's template 5.
+ */
+export const SMS_ESCALATION_CATEGORIES = [
+  "billing_issue",
+  "abuse",
+] as const satisfies readonly TriageCategory[];
+
+/** True when `category` may use `escalate_sms`. */
+export function smsEscalationAllowed(category: string | undefined): boolean {
+  return (SMS_ESCALATION_CATEGORIES as readonly string[]).includes(category ?? "");
+}
+
 export const ClassificationSchema = z.object({
   category: z.enum(TRIAGE_CATEGORIES),
   /** Model's self-reported confidence, 0–1. */

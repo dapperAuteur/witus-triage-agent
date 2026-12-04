@@ -69,7 +69,8 @@ const ACTIONS: { name: string; blurb: string }[] = [
   },
   {
     name: "escalate_sms",
-    blurb: "Text the operator: this one is urgent and shouldn't wait.",
+    blurb:
+      "Text the operator: this one is urgent and shouldn't wait. Only for billing issues and abuse; anything else becomes a draft for you.",
   },
   {
     name: "file_in_kb",
