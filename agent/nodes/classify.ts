@@ -11,18 +11,15 @@
  * on a bad input (STYLEGUIDE §3).
  */
 import { ClassificationSchema } from "../schemas";
-import { buildChatModelWithFallback } from "../with-fallback";
+import { buildStructuredModelWithFallback } from "../with-fallback";
+import { CLASSIFY_FAILSOFT_PREFIX } from "../fail-soft";
 import type { TriageState, TriageStateUpdate } from "../state";
 
 /**
- * Prefix the fail-soft catch block writes into `rationale`. The accuracy eval
- * (`__tests__/agent/accuracy.test.ts`) matches on this to tell an
- * infrastructure failure apart from a real misclassification — single source
- * of truth, imported by the test rather than re-typed. No trailing space; the
- * template literal supplies the space before the error message.
+ * Re-exported from `../fail-soft` (its single source of truth) so the accuracy
+ * eval and older imports keep working.
  */
-export const CLASSIFY_FAILSOFT_PREFIX =
-  'Classification failed; defaulted to "other".';
+export { CLASSIFY_FAILSOFT_PREFIX };
 
 const SYSTEM_PROMPT = `You are the triage classifier for WitUS Inbox, which collects \
 form submissions from across the WitUS product ecosystem (CentenarianOS, Work.WitUS, \
@@ -61,11 +58,11 @@ export async function classify(
   ].join("\n");
 
   try {
-    const model = (
-      await buildChatModelWithFallback({ node: "classify", temperature: 0 })
-    ).withStructuredOutput(ClassificationSchema, {
-      name: "classify_submission",
-    });
+    const model = await buildStructuredModelWithFallback(
+      { node: "classify", temperature: 0 },
+      ClassificationSchema,
+      { name: "classify_submission" },
+    );
     const classification = await model.invoke([
       ["system", SYSTEM_PROMPT],
       ["human", userMessage],

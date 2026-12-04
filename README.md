@@ -304,7 +304,10 @@ original cross-service trace — one waterfall from the original form submit, th
 the Inbox, to this agent's LLM calls; without one, the run starts its own. At the
 end of each **successful** processing run the agent pings a Better Stack heartbeat
 at `BETTERSTACK_HEARTBEAT_URL` ([`lib/heartbeat.ts`](lib/heartbeat.ts)), inert
-without the var — a missed ping, not an error report, is the dead-run signal.
+without the var — a missed ping, not an error report, is the dead-run signal. A run
+where classify, propose, or the draft fell back to its fail-soft default
+([`agent/fail-soft.ts`](agent/fail-soft.ts)) is degraded, not successful: it gets a
+`degraded` audit row and a "Needs attention" badge, and does not ping.
 
 ### Error monitoring
 

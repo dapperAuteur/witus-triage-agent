@@ -1,12 +1,17 @@
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
-import { RunStatusBadge, CategoryBadge } from "@/components/run-badges";
-import type { Classification } from "@/agent/schemas";
+import {
+  RunStatusBadge,
+  CategoryBadge,
+  NeedsAttentionBadge,
+} from "@/components/run-badges";
+import type { Classification, ProposedAction } from "@/agent/schemas";
 
 export interface RunListItem {
   id: string;
   status: string;
   classification: Classification | null;
+  proposedAction?: ProposedAction | null;
   createdAt: Date;
   source: string;
   submitterName: string | null;
@@ -42,6 +47,10 @@ export function RunList({
                 {run.classification && (
                   <CategoryBadge category={run.classification.category} />
                 )}
+                <NeedsAttentionBadge
+                  classification={run.classification}
+                  proposedAction={run.proposedAction}
+                />
                 <span className="font-mono text-xs text-slate-500">
                   {run.source}
                 </span>

@@ -13,6 +13,12 @@ badge.
 | **Rejected** (red) | You declined it. Nothing was sent. |
 | **Failed** (red) | The action ran into an error. Open it to see why. |
 
+A second red badge, **Needs attention: classify failed** (or propose, or draft reply),
+means one of the agent's model calls failed and the run shows a safe default instead of
+the agent's work: an "other" category, a "no action" proposal, or a "write this
+manually" draft. Read the message yourself before deciding. These runs do not count as
+healthy, so the dead-run alarm still fires if every run fails this way.
+
 Every badge pairs a color with a word, so you never have to rely on color alone.
 
 ## History

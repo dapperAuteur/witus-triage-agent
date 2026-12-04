@@ -14,7 +14,8 @@
  * `{ proposedAction }`. Fail-soft — any error becomes a `no_action` proposal.
  */
 import { z } from "zod";
-import { buildChatModelWithFallback } from "../with-fallback";
+import { buildStructuredModelWithFallback } from "../with-fallback";
+import { PROPOSE_FAILSOFT_PREFIX } from "../fail-soft";
 import { draftReply } from "../tools/draftReply";
 import {
   ACTION_TYPES,
@@ -152,11 +153,11 @@ export async function propose(state: TriageState): Promise<TriageStateUpdate> {
   }
 
   try {
-    const model = (
-      await buildChatModelWithFallback({ node: "propose", temperature: 0 })
-    ).withStructuredOutput(ProposeDecisionSchema, {
-      name: "propose_action",
-    });
+    const model = await buildStructuredModelWithFallback(
+      { node: "propose", temperature: 0 },
+      ProposeDecisionSchema,
+      { name: "propose_action" },
+    );
     const decision = await model.invoke([
       ["system", SYSTEM_PROMPT],
       ["human", buildContext(state)],
@@ -189,7 +190,7 @@ export async function propose(state: TriageState): Promise<TriageStateUpdate> {
       proposedAction: {
         type: "no_action",
         payload: {},
-        reasoning: `Proposal failed; defaulted to no_action. ${message}`,
+        reasoning: `${PROPOSE_FAILSOFT_PREFIX} ${message}`,
       },
     };
   }

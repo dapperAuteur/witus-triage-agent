@@ -60,8 +60,8 @@ const EnvSchema = z.object({
     ])
     .optional(),
   /**
-   * Comma-separated fallback chain for `buildChatModelWithFallback`. When the
-   * primary throws, LangChain's `withFallbacks` tries each in turn. Example:
+   * Comma-separated fallback chain for `buildStructuredModelWithFallback`. When
+   * the primary throws, LangChain's `withFallbacks` tries each in turn. Example:
    * `openrouter,anthropic` — OpenRouter catches Cerebras's daily quota, then
    * Anthropic catches everything as the paid emergency tier.
    */

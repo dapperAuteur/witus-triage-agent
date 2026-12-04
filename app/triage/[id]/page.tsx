@@ -8,6 +8,7 @@ import {
   RunStatusBadge,
   CategoryBadge,
   ProductHealthBadge,
+  NeedsAttentionBadge,
 } from "@/components/run-badges";
 import { ApprovalControls } from "@/components/approval-controls";
 import { getLangsmithRunUrl } from "@/lib/langsmith";
@@ -81,6 +82,10 @@ export default async function TriageRunPage({
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-semibold tracking-tight">Triage run</h1>
           <RunStatusBadge status={run.status} />
+          <NeedsAttentionBadge
+            classification={run.classification}
+            proposedAction={run.proposedAction}
+          />
         </div>
         <p className="mt-1 font-mono text-xs text-slate-500">{run.id}</p>
         {langsmithUrl && (

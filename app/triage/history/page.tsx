@@ -17,6 +17,7 @@ export default async function TriageHistoryPage() {
       id: triageRuns.id,
       status: triageRuns.status,
       classification: triageRuns.classification,
+      proposedAction: triageRuns.proposedAction,
       createdAt: triageRuns.createdAt,
       source: submissions.source,
       submitterName: submissions.submitterName,
