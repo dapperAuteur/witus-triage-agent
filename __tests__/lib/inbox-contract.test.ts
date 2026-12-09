@@ -75,6 +75,15 @@ const post = (path: string, email: string) =>
   });
 
 describe("isInboxEmail: the Inbox's own email rule", () => {
+  it("uses the same email pattern as the Inbox's zod (4.3.6)", () => {
+    // witus-inbox's lockfile pins zod 4.3.6; this is its regexes.email, read 2026-12-09.
+    // If a zod bump here changes the pattern, this fails: compare it with the Inbox's zod
+    // before updating the line, or the app will accept addresses the Inbox refuses.
+    expect(z.regexes.email.source).toBe(
+      String.raw`^(?!\.)(?!.*\.\.)([A-Za-z0-9_'+\-\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$`,
+    );
+  });
+
   it("refuses a 256-character address, which the old z.string().email() accepted", () => {
     expect(OLD_CHECK.safeParse(LONG_EMAIL).success).toBe(true);
     expect(isInboxEmail(LONG_EMAIL)).toBe(false);
@@ -99,6 +108,18 @@ describe("toInboxSubmission: the one shaping step before the send", () => {
     });
     expect(shaped).not.toHaveProperty("submitter_name");
     expect(shaped).not.toHaveProperty("submitter_email");
+  });
+
+  it("never cuts a name in the middle of a character", () => {
+    // 128 emoji are 256 UTF-16 units; a plain slice(0, 255) ends on a lone high
+    // surrogate, which is not valid text once it reaches the Inbox's database.
+    const name = toInboxSubmission({
+      form_type: "x",
+      submitter_name: "\u{1F600}".repeat(128),
+      payload: {},
+    }).submitter_name;
+    expect(name).toBe("\u{1F600}".repeat(127));
+    expect(/[\uD800-\uDBFF]$/.test(name ?? "")).toBe(false);
   });
 
   it("trims, caps, and allows only normal or high priority", () => {
