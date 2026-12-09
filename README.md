@@ -248,7 +248,8 @@ db/
                     waitlist, auth tables
   migrations/
 lib/                env · auth · session · hmac · sms · langsmith · triage-runner ·
-                    settings · waitlist · inbox-sender · sentry-scrub
+                    settings · waitlist · inbox-sender · inbox-contract ·
+                    submit-to-inbox · sentry-scrub
 instrumentation.ts  Next runtime hook: error-monitoring init + onRequestError
 sentry.*.config.ts  Server / edge error-monitoring init (inert without a DSN)
 docs/
