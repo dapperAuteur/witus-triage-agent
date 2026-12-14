@@ -45,9 +45,11 @@ const MODEL_OPTIONS: Record<TriageLlmProvider, { id: string; label: string }[]> 
       { id: "llama3.1:70b", label: "Llama 3.1 70B (heavy local)" },
       { id: "qwen2.5:14b", label: "Qwen 2.5 14B" },
     ],
+    // Ids from https://api.cerebras.ai/public/v1/models, read 2026-12-14.
+    // llama-3.3-70b and llama3.1-8b were retired by Cerebras and answer 404.
     cerebras: [
-      { id: "llama-3.3-70b", label: "Llama 3.3 70B (fast)" },
-      { id: "llama3.1-8b", label: "Llama 3.1 8B" },
+      { id: "gpt-oss-120b", label: "GPT OSS 120B" },
+      { id: "qwen-3.8-27b", label: "Qwen 3.8 27B" },
     ],
     openrouter: [
       { id: "deepseek/deepseek-chat:free", label: "DeepSeek Chat (free)" },

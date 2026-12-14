@@ -37,7 +37,7 @@ const EnvSchema = z.object({
   ANTHROPIC_API_KEY: z.string().min(1).optional(),
   /** Google Gemini API key — the paid LLM (Gemini 2.5 Flash, also has a free tier). */
   GEMINI_API_KEY: z.string().min(1).optional(),
-  /** Cerebras free tier — Llama 3.3 70B via an OpenAI-compatible endpoint. */
+  /** Cerebras: GPT OSS 120B by default, via an OpenAI-compatible endpoint. */
   CEREBRAS_API_KEY: z.string().min(1).optional(),
   /** OpenRouter — `:free` models via OpenAI-compatible endpoint. */
   OPENROUTER_API_KEY: z.string().min(1).optional(),

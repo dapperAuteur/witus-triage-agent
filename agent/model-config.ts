@@ -21,8 +21,14 @@ export const ANTHROPIC_MODEL = "claude-sonnet-4-6";
 export const GOOGLE_MODEL = "gemini-2.5-flash";
 /** Default Ollama model — small enough for a laptop. */
 export const OLLAMA_MODEL = "llama3.1:8b";
-/** Default Cerebras model — fast, free-tier daily quota. */
-export const CEREBRAS_MODEL = "llama-3.3-70b";
+/**
+ * Default Cerebras model: GPT OSS 120B. Cerebras retired `llama-3.3-70b`
+ * (deprecated 2026-02-16, so calls answered 404) and names this id as its
+ * replacement. Source: https://inference-docs.cerebras.ai/support/deprecation
+ * and the keyless list at https://api.cerebras.ai/public/v1/models, both read
+ * 2026-12-14. Guarded by __tests__/agent/model-config.test.ts.
+ */
+export const CEREBRAS_MODEL = "gpt-oss-120b";
 /** Default OpenRouter model — the `:free` tier. */
 export const OPENROUTER_MODEL = "deepseek/deepseek-chat:free";
 /** Default Mistral model — free tier 1B tokens/month. */
