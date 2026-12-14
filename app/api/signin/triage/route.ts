@@ -1,11 +1,20 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getEnv } from "@/lib/env";
+import { isInboxEmail } from "@/lib/inbox-contract";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const BodySchema = z.object({ email: z.string().email() });
+// Same rule as POST /api/waitlist (the WitUS Inbox's own: zod 4 email AND max
+// 255), so an address the waitlist would refuse is refused here, before the
+// denied step offers the waitlist.
+const BodySchema = z.object({
+  email: z
+    .string()
+    .transform((v) => v.trim().toLowerCase())
+    .refine(isInboxEmail),
+});
 
 /**
  * POST /api/signin/triage — at sign-in submit time, decide whether an email is
@@ -21,11 +30,14 @@ export async function POST(request: Request): Promise<NextResponse> {
   const raw: unknown = await request.json().catch(() => null);
   const parsed = BodySchema.safeParse(raw);
   if (!parsed.success) {
-    return NextResponse.json({ error: "invalid email" }, { status: 400 });
+    return NextResponse.json(
+      { error: "Enter a valid email address." },
+      { status: 400 },
+    );
   }
 
   const adminEmail = (getEnv().ADMIN_EMAIL ?? "").toLowerCase();
-  const email = parsed.data.email.trim().toLowerCase();
+  const email = parsed.data.email;
   const outcome = adminEmail && email === adminEmail ? "admin" : "denied";
 
   return NextResponse.json({ outcome });

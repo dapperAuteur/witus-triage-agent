@@ -258,6 +258,7 @@ export function SignInForm({
         name="email"
         type="email"
         required
+        maxLength={255}
         autoComplete="email"
         placeholder="you@example.com"
         value={email}
