@@ -1,5 +1,12 @@
 # Migration notes: `feat/llm-provider-swap`
 
+> **Update 2026-12-15 (task 25, branch `feat/remove-cerebras-provider`):** Cerebras was
+> removed. It retired the model the agent used (`llama-3.3-70b`, deprecated 2026-02-16)
+> and no longer has an ongoing free tier. The agent now has six providers, and the
+> built-in default is Google Gemini (`gemini-2.5-flash`). The notes below are the history
+> of the May 2026 swap and count seven providers; where a command or value said
+> `cerebras`, it no longer works and the current value is given in its place.
+
 **Goal:** add five free LLM providers (Ollama local + four hosted free tiers) to
 the triage agent so the dev loop and the deployed demo can run at $0 in the
 normal case, while Anthropic and Google remain available as paid options for
@@ -87,7 +94,7 @@ this machine and the operator task to provision them is filed at
 
 ```bash
 TRIAGE_LLM_PROVIDER=ollama       npm run eval     # local, no keys needed
-TRIAGE_LLM_PROVIDER=cerebras     npm run eval     # ~25 calls, daily quota
+TRIAGE_LLM_PROVIDER=google       npm run eval     # the default provider since 2026-12-15
 TRIAGE_LLM_PROVIDER=openrouter   npm run eval     # for fallback comparison
 ```
 
@@ -102,14 +109,14 @@ it is honest history, not the deployed model after this lands.
 For the live demo, the recommended Vercel env values are:
 
 ```
-TRIAGE_LLM_PROVIDER=cerebras
+TRIAGE_LLM_PROVIDER=            # unset: the provider saved on /admin, else google
 TRIAGE_FALLBACK_PROVIDERS=openrouter,anthropic
 ```
 
-Cerebras handles normal traffic at $0; OpenRouter catches Cerebras's daily
-quota wall (also free); Anthropic is the **paid emergency tier** so a reviewer
-clicking the demo URL never sees a hard failure. In the normal case the demo
-costs $0; in the worst case it falls through to a few Claude calls.
+Since 2026-12-15 the primary is whatever /admin saves (Google Gemini by default);
+OpenRouter catches the primary's rate limit (free); Anthropic is the **paid
+emergency tier** so a reviewer clicking the demo URL never sees a hard failure.
+Until then the primary was Cerebras at $0, removed when its free tier ended.
 
 ## Known issues + caveats
 
@@ -117,8 +124,8 @@ costs $0; in the worst case it falls through to a few Claude calls.
   The hardened eval will surface regressions loudly. Read the per-provider
   `EVAL.md` sections (once they exist) before promoting a provider to
   deployed-primary.
-- **Cerebras free tier daily ceiling**: a bursty demo can hit the wall.
-  Mitigated by the OpenRouter fallback.
+- **Cerebras free tier daily ceiling**: resolved 2026-12-15 by removing the
+  provider; the OpenRouter fallback still catches the primary's rate limit.
 - **Free-tier ToS: some providers train on submitted traffic.** Read each
   provider's terms before pointing the deployed demo at it.
 - **Application alignment**: the cover letter at
