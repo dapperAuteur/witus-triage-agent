@@ -1,37 +1,16 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import {
   getStoredSettings,
   providerOverride,
   updateSettings,
 } from "@/lib/settings";
+// The body schema is built from TRIAGE_PROVIDERS in lib/settings-schema.ts,
+// so adding or removing a provider in one place propagates here.
+import { settingsSchema } from "@/lib/settings-schema";
 import { getOperatorEmail } from "@/lib/session";
-import { TRIAGE_PROVIDERS } from "@/agent/model-config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-const nodeModelsSchema = z.object({
-  classify: z.string().trim().min(1),
-  propose: z.string().trim().min(1),
-  draft_reply: z.string().trim().min(1),
-});
-
-// Build the seven-key models object schema from TRIAGE_PROVIDERS so adding a
-// new provider in one place propagates here automatically.
-const modelsSchema = z.object(
-  Object.fromEntries(
-    TRIAGE_PROVIDERS.map((p) => [p, nodeModelsSchema]),
-  ) as Record<(typeof TRIAGE_PROVIDERS)[number], typeof nodeModelsSchema>,
-);
-
-const settingsSchema = z.object({
-  provider: z.enum(TRIAGE_PROVIDERS),
-  models: modelsSchema,
-  temperature: z.number().min(0).max(2),
-  maxTokens: z.number().int().min(64).max(8192),
-  tracingEnabled: z.boolean(),
-});
 
 /** Env context the dashboard needs to render correctly. */
 function envContext() {

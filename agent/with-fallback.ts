@@ -31,17 +31,11 @@ import {
   buildChatModel,
   type BuildChatModelOptions,
 } from "./model";
-import { type TriageLlmProvider } from "./model-config";
+import { TRIAGE_PROVIDERS, type TriageLlmProvider } from "./model-config";
 
-const VALID_PROVIDERS: ReadonlySet<TriageLlmProvider> = new Set([
-  "anthropic",
-  "google",
-  "ollama",
-  "cerebras",
-  "openrouter",
-  "mistral",
-  "together",
-]);
+const VALID_PROVIDERS: ReadonlySet<TriageLlmProvider> = new Set(
+  TRIAGE_PROVIDERS,
+);
 
 /**
  * Parse `TRIAGE_FALLBACK_PROVIDERS` into a list of provider names. Unknown

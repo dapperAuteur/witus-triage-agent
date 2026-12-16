@@ -4,6 +4,7 @@ import {
   endSessionEndpointFromDiscovery,
   silentSsoEndpointFromDiscovery,
 } from "@/lib/silent-sso";
+import { TRIAGE_PROVIDERS } from "@/agent/model-config";
 
 /**
  * Ecosystem default for the WitUS IdP's OIDC discovery document.
@@ -33,12 +34,10 @@ const EnvSchema = z.object({
   /** Direct/unpooled connection — used by drizzle-kit migrations + DDL. */
   STORAGE_DATABASE_URL_UNPOOLED: z.string().url().optional(),
 
-  /** Anthropic API key — the paid production LLM (Claude Sonnet 4.6). */
+  /** Anthropic API key: Claude Sonnet 4.6, a paid option. */
   ANTHROPIC_API_KEY: z.string().min(1).optional(),
-  /** Google Gemini API key — the paid LLM (Gemini 2.5 Flash, also has a free tier). */
+  /** Google Gemini API key: the default provider (Gemini 2.5 Flash). */
   GEMINI_API_KEY: z.string().min(1).optional(),
-  /** Cerebras: GPT OSS 120B by default, via an OpenAI-compatible endpoint. */
-  CEREBRAS_API_KEY: z.string().min(1).optional(),
   /** OpenRouter — `:free` models via OpenAI-compatible endpoint. */
   OPENROUTER_API_KEY: z.string().min(1).optional(),
   /** Mistral API key — its own SDK; free tier 1B tokens/month. */
@@ -47,22 +46,17 @@ const EnvSchema = z.object({
   TOGETHER_API_KEY: z.string().min(1).optional(),
   /** Local Ollama base URL. Defaults to http://localhost:11434 in `model.ts`. */
   OLLAMA_BASE_URL: z.string().url().optional(),
-  /** Force a provider. Optional — auto-detected from the keys above if unset. */
-  TRIAGE_LLM_PROVIDER: z
-    .enum([
-      "anthropic",
-      "google",
-      "ollama",
-      "cerebras",
-      "openrouter",
-      "mistral",
-      "together",
-    ])
-    .optional(),
+  /**
+   * Force a provider. Optional: when unset, the provider saved on /admin is
+   * used, and `DEFAULT_PROVIDER` (google) when nothing is saved. The enum is
+   * built from `TRIAGE_PROVIDERS`, so a removed provider (Cerebras) is rejected
+   * here with a named error instead of reaching the model factory.
+   */
+  TRIAGE_LLM_PROVIDER: z.enum(TRIAGE_PROVIDERS).optional(),
   /**
    * Comma-separated fallback chain for `buildStructuredModelWithFallback`. When
    * the primary throws, LangChain's `withFallbacks` tries each in turn. Example:
-   * `openrouter,anthropic` — OpenRouter catches Cerebras's daily quota, then
+   * `openrouter,anthropic`: OpenRouter catches the primary's rate limit, then
    * Anthropic catches everything as the paid emergency tier.
    */
   TRIAGE_FALLBACK_PROVIDERS: z.string().optional(),

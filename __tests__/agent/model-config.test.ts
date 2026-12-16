@@ -1,48 +1,62 @@
 /**
- * Guards the built-in Cerebras model ids against ids the provider has retired.
+ * Guards the provider table in `agent/model-config.ts`.
  *
- * Bug 8 part 2: the default `llama-3.3-70b` stopped being served (Cerebras
- * deprecated it on 2026-02-16 and names `gpt-oss-120b` as the replacement), so
- * every Cerebras call answered 404. The lists below are copied from the
- * provider's own pages, read 2026-12-14:
- *   - retired ids: https://inference-docs.cerebras.ai/support/deprecation
- *   - served ids:  https://api.cerebras.ai/public/v1/models (no key needed)
- * When Cerebras retires another model, add it to RETIRED and update the default.
+ * Cerebras was removed on 2026-12-15 (task 25): it retired the model the agent
+ * used and no longer has an ongoing free tier. The default provider is Google
+ * Gemini. These tests pin both, so a later edit cannot bring the provider back
+ * by accident or move the default without a test saying so.
  */
 import { describe, expect, it } from "vitest";
-import { CEREBRAS_MODEL, DEFAULT_MODELS, TRIAGE_NODES } from "@/agent/model-config";
+import {
+  DEFAULT_MODELS,
+  DEFAULT_PROVIDER,
+  GOOGLE_MODEL,
+  PROVIDER_COST_CLASS,
+  PROVIDER_LABELS,
+  TRIAGE_NODES,
+  TRIAGE_PROVIDERS,
+} from "@/agent/model-config";
 
-const CEREBRAS_RETIRED = [
-  "gemma-4-31b",
-  "zai-glm-4.7",
-  "llama3.1-8b",
-  "qwen-3-235b-a22b-instruct-2507",
-  "zai-glm-4.6",
-  "llama-3.3-70b",
-  "qwen-3-32b",
-  "qwen-3-235b-a22b-thinking-2507",
-  "qwen-3-coder-480b",
-  "llama-4-scout-17b-16e-instruct",
-  "llama-4-maverick-17b-128e-instruct",
-  "deepseek-r1-distill-llama-70b",
-  "qwen-3-235b-a22b",
-  "llama3.1-70b",
-];
-
-const CEREBRAS_SERVED = ["gpt-oss-120b", "qwen-3.8-27b", "inkling-2-small"];
-
-describe("Cerebras default model", () => {
-  it("is not an id Cerebras has retired", () => {
-    expect(CEREBRAS_RETIRED).not.toContain(CEREBRAS_MODEL);
+describe("provider table", () => {
+  it("no longer lists cerebras anywhere", () => {
+    expect(TRIAGE_PROVIDERS).not.toContain("cerebras");
+    expect(Object.keys(DEFAULT_MODELS)).not.toContain("cerebras");
+    expect(Object.keys(PROVIDER_LABELS)).not.toContain("cerebras");
+    expect(Object.keys(PROVIDER_COST_CLASS)).not.toContain("cerebras");
   });
 
-  it("is an id the provider's public model list serves", () => {
-    expect(CEREBRAS_SERVED).toContain(CEREBRAS_MODEL);
+  it("lists the six providers in display order, free first", () => {
+    expect(TRIAGE_PROVIDERS).toEqual([
+      "ollama",
+      "openrouter",
+      "mistral",
+      "together",
+      "anthropic",
+      "google",
+    ]);
   });
 
-  it("is the id every node uses when app_settings leaves a slot blank", () => {
+  it("gives every provider a label, a cost class and a model for every node", () => {
+    for (const provider of TRIAGE_PROVIDERS) {
+      expect(PROVIDER_LABELS[provider]).toBeTruthy();
+      expect(["free", "paid"]).toContain(PROVIDER_COST_CLASS[provider]);
+      for (const node of TRIAGE_NODES) {
+        expect(DEFAULT_MODELS[provider][node]).toBeTruthy();
+      }
+    }
+  });
+});
+
+describe("default provider", () => {
+  it("is google", () => {
+    expect(DEFAULT_PROVIDER).toBe("google");
+    expect(TRIAGE_PROVIDERS).toContain(DEFAULT_PROVIDER);
+  });
+
+  it("uses gemini-2.5-flash for every node when app_settings leaves a slot blank", () => {
+    expect(GOOGLE_MODEL).toBe("gemini-2.5-flash");
     for (const node of TRIAGE_NODES) {
-      expect(DEFAULT_MODELS.cerebras[node]).toBe(CEREBRAS_MODEL);
+      expect(DEFAULT_MODELS[DEFAULT_PROVIDER][node]).toBe(GOOGLE_MODEL);
     }
   });
 });

@@ -4,11 +4,11 @@ import { getDb } from "@/db/client";
 import { appSettings, type AppSettingsRow } from "@/db/schema";
 import {
   DEFAULT_MODELS,
+  DEFAULT_PROVIDER,
   TRIAGE_PROVIDERS,
   type TriageLlmProvider,
   type TriageNode,
 } from "@/agent/model-config";
-import { getEnv } from "@/lib/env";
 
 /**
  * Runtime configuration for the triage agent — LLM provider, per-node model
@@ -19,7 +19,8 @@ import { getEnv } from "@/lib/env";
  *   1. `TRIAGE_LLM_PROVIDER` env var (provider only) — a hard override the
  *      accuracy eval depends on.
  *   2. the `app_settings` row.
- *   3. built-in defaults (`DEFAULT_MODELS` + the constants below).
+ *   3. built-in defaults (`DEFAULT_PROVIDER`, `DEFAULT_MODELS` and the
+ *      constants below).
  *
  * `getSettings()` is the hot path (`buildChatModel` calls it per build), so it
  * is cached briefly. `updateSettings()` clears the cache — a dashboard save
@@ -57,9 +58,23 @@ function mergedModels(
   return out;
 }
 
-/** Default provider when there is no stored row — from whichever key is set. */
-function keysDefaultProvider(): TriageLlmProvider {
-  return getEnv().ANTHROPIC_API_KEY ? "anthropic" : "google";
+/**
+ * The provider a stored row resolves to. No row: `DEFAULT_PROVIDER`. A value
+ * this build does not know (a removed provider such as `cerebras`, saved
+ * before its removal): `DEFAULT_PROVIDER` too, with one warning line naming
+ * the value, so a stale row never crashes a run and the log says why the
+ * primary changed. Saving /admin writes a known provider and ends the warning.
+ */
+function providerFromRow(stored: string | undefined): TriageLlmProvider {
+  if (!stored) return DEFAULT_PROVIDER;
+  if (VALID_PROVIDERS.has(stored as TriageLlmProvider)) {
+    return stored as TriageLlmProvider;
+  }
+  console.warn(
+    `[triage] app_settings.provider is "${stored}", which this build does not ` +
+      `support; using "${DEFAULT_PROVIDER}". Save a provider on /admin to clear this.`,
+  );
+  return DEFAULT_PROVIDER;
 }
 
 /**
@@ -70,11 +85,7 @@ export function resolveSettings(row: AppSettingsRow | null): TriageSettings {
   const stored = (row?.models ?? {}) as Partial<
     Record<TriageLlmProvider, Partial<Record<TriageNode, string>>>
   >;
-  const storedProvider = row?.provider as TriageLlmProvider | undefined;
-  const provider =
-    storedProvider && VALID_PROVIDERS.has(storedProvider)
-      ? storedProvider
-      : keysDefaultProvider();
+  const provider = providerFromRow(row?.provider);
   return {
     provider,
     models: mergedModels(stored),
