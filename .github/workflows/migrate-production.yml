@@ -7,8 +7,8 @@
 # production Vercel project is connected to. The job hands it to drizzle-kit as
 # STORAGE_DATABASE_URL_UNPOOLED, the name drizzle.config.ts reads; `npm run db:migrate:prod` reads
 # it from the environment only, never from an env file. Set it once without copying the value
-# (docs/01-operations.md, "Production migrations"):
-#   neon connection-string main --project-id <production project id> | gh secret set NEON_DIRECT_URL --repo dapperAuteur/witus-triage-agent
+# (docs/01-operations.md, "Production migrations"; the id is the repo variable NEON_PROJECT_ID):
+#   neon connection-string main --project-id gentle-band-62890040 | gh secret set NEON_DIRECT_URL --repo dapperAuteur/witus-triage-agent
 # GitHub masks the value in every log line. The job fails closed when the secret is missing.
 #
 # Safe to run twice: drizzle-kit migrate applies only journal entries newer than the newest row in
