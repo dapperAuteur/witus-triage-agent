@@ -253,6 +253,7 @@ lib/                env · auth · session · hmac · sms · langsmith · triage
 instrumentation.ts  Next runtime hook: error-monitoring init + onRequestError
 sentry.*.config.ts  Server / edge error-monitoring init (inert without a DSN)
 docs/
+  01-operations.md  Runbook: production migrations (automatic and by hand)
   STYLEGUIDE.md     Code + style guide
   operator-guide/   Plain-language guide for non-developer operators
   lessons/          The 4-lesson curriculum
@@ -282,6 +283,11 @@ BETTERSTACK_HEARTBEAT_URL=        # optional: run heartbeat (dead-run detection)
 
 LangSmith is on by default but the app runs fine with `LANGSMITH_API_KEY` unset:
 failures are soft, a console warning rather than a crash.
+
+Production migrations run themselves: a push to `main` that changes `db/migrations/` runs
+[`.github/workflows/migrate-production.yml`](.github/workflows/migrate-production.yml)
+(`npm run db:migrate:prod` with the `NEON_DIRECT_URL` repository secret). The manual fallback
+and the one-time secret setup are in [`docs/01-operations.md`](docs/01-operations.md).
 
 ### Distributed tracing (Honeycomb)
 
