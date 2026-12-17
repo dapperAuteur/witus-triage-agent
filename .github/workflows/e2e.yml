@@ -34,6 +34,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      # package-lock.json is written by npm 11 (the laptop). The Node 22 runner ships npm 10, whose
+      # `npm ci` rejects that lockfile ("Missing: esbuild@0.28.2 from lock file", runs of 2026-12-17).
+      # Install the npm that wrote the lockfile first; `npm ci` then installs exactly what it lists.
+      - run: npm install -g npm@11
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - name: Run e2e suite against the preview URL
@@ -63,6 +67,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      # package-lock.json is written by npm 11 (the laptop). The Node 22 runner ships npm 10, whose
+      # `npm ci` rejects that lockfile ("Missing: esbuild@0.28.2 from lock file", runs of 2026-12-17).
+      # Install the npm that wrote the lockfile first; `npm ci` then installs exactly what it lists.
+      - run: npm install -g npm@11
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - name: Run @smoke tests against production
