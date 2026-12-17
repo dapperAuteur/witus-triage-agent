@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { redirect } from "next/navigation";
-import { witusSilentSsoEndpoint } from "@/lib/env";
+import { witusSilentSsoEndpoint, witusSsoEnabled } from "@/lib/env";
 import { getOperatorEmail } from "@/lib/session";
 import { SignInForm } from "./sign-in-form";
 
@@ -35,10 +35,14 @@ export default async function SignInPage() {
         email; we&apos;ll either send a one-time sign-in link, or invite you to
         the waitlist for when this opens up.
       </p>
-      {/* The probe URL is resolved on the SERVER and is null unless this app is
-          a configured ecosystem OIDC client, so an unconfigured deployment
-          never hands the browser a URL it could ask. */}
-      <SignInForm silentCheckUrl={witusSilentSsoEndpoint()} />
+      {/* Both resolved on the SERVER from WITUS_OIDC_CLIENT_ID: the button
+          shows exactly when the provider is configured, and the probe URL is
+          null otherwise, so an unconfigured deployment never hands the browser
+          a URL it could ask. */}
+      <SignInForm
+        ssoEnabled={witusSsoEnabled()}
+        silentCheckUrl={witusSilentSsoEndpoint()}
+      />
     </main>
   );
 }

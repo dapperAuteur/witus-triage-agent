@@ -35,14 +35,18 @@ const INPUT_CLASS =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 " +
   "dark:border-slate-700 dark:bg-slate-950";
 
-// "Sign in with WitUS" (ecosystem OIDC) is a client-rendered button, so its
-// visibility is gated on the public build-time flag rather than the server-only
-// WITUS_OIDC_CLIENT_ID that enables the provider itself. Set both together.
-const WITUS_SSO_ENABLED = Boolean(process.env.NEXT_PUBLIC_WITUS_SSO);
+// "Sign in with WitUS" (ecosystem OIDC) is a client-rendered button. Whether
+// it shows is decided on the SERVER from WITUS_OIDC_CLIENT_ID (lib/env.ts
+// `witusSsoEnabled()`) and passed down, so the button and the provider can
+// never disagree. The old public build-time flag NEXT_PUBLIC_WITUS_SSO is no
+// longer read.
 
 export function SignInForm({
+  ssoEnabled = false,
   silentCheckUrl = null,
 }: {
+  /** True when this app is a configured ecosystem OIDC client (server-resolved). */
+  ssoEnabled?: boolean;
   /**
    * IdP session endpoint for the silent "Continue as ..." check, resolved on
    * the SERVER (`witusSilentSsoEndpoint()`), or null when ecosystem SSO is not
@@ -63,7 +67,7 @@ export function SignInForm({
   // not answer, NOTHING changes and NOTHING is said — a failed silent check has
   // to be completely invisible, and on Safari/Firefox it is the common case.
   useEffect(() => {
-    if (!WITUS_SSO_ENABLED) return;
+    if (!ssoEnabled) return;
     const endpoint = silentCheckUrl;
     const decision = silentSsoDecision({
       endpoint,
@@ -108,7 +112,7 @@ export function SignInForm({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [silentCheckUrl]);
+  }, [ssoEnabled, silentCheckUrl]);
 
   const onWitusSignIn = useCallback(() => {
     setPending(true);
@@ -268,7 +272,7 @@ export function SignInForm({
       <Button type="submit" variant="primary" disabled={pending}>
         {pending ? "Working…" : "Continue"}
       </Button>
-      {WITUS_SSO_ENABLED && (
+      {ssoEnabled && (
         <>
           <div className="flex items-center gap-3 py-1 text-xs text-slate-400">
             <span className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />

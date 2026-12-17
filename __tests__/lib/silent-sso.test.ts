@@ -94,14 +94,16 @@ describe("the gate: the probe never fires without a configured client", () => {
     const effect = code.slice(code.indexOf("useEffect(() => {"), code.indexOf("fetch(endpoint,"));
     expect(effect).toContain("silentSsoDecision({");
     expect(effect).toContain("if (!decision.attempt || !endpoint) return;");
-    // And it respects the app's existing public-flag gate on the button.
-    expect(effect).toContain("if (!WITUS_SSO_ENABLED) return;");
+    // And it respects the server-resolved gate on the button (no public flag).
+    expect(effect).toContain("if (!ssoEnabled) return;");
+    expect(code).not.toContain("NEXT_PUBLIC_WITUS_SSO");
   });
 
   it("passes the endpoint down from the server page, and only from there", () => {
     const page = read("app/signin/page.tsx");
     expect(page).toContain("witusSilentSsoEndpoint");
-    expect(page).toContain("<SignInForm silentCheckUrl={witusSilentSsoEndpoint()} />");
+    expect(page).toContain("ssoEnabled={witusSsoEnabled()}");
+    expect(page).toContain("silentCheckUrl={witusSilentSsoEndpoint()}");
     expect(page.split("<SignInForm").length - 1).toBe(1);
   });
 });
