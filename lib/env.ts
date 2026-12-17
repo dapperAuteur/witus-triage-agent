@@ -118,8 +118,8 @@ const EnvSchema = z.object({
    * "Sign in with WitUS" ecosystem OIDC provider (accounts.witus.online).
    * The provider is enabled only when WITUS_OIDC_CLIENT_ID is set. Read from
    * `process.env` directly in `lib/auth.ts`; declared here for documentation +
-   * validation completeness. NEXT_PUBLIC_WITUS_SSO (the button's build-time
-   * visibility flag) is client-side and intentionally not in this server schema.
+   * validation completeness. The sign-in button follows this variable too
+   * (`witusSsoEnabled()` below); there is no separate public flag since 2026-12-17.
    */
   WITUS_OIDC_CLIENT_ID: z.string().min(1).optional(),
   WITUS_OIDC_CLIENT_SECRET: z.string().min(1).optional(),
@@ -210,6 +210,18 @@ export function witusSilentSsoEndpoint(): string | null {
       env.WITUS_OIDC_DISCOVERY_URL ?? WITUS_OIDC_DISCOVERY_FALLBACK,
     )
   );
+}
+
+/**
+ * Whether the "Sign in with WitUS" button is shown. One source of truth: the
+ * same server-only `WITUS_OIDC_CLIENT_ID` that enables the provider. Until
+ * 2026-12-17 the button also needed a public build-time flag
+ * (`NEXT_PUBLIC_WITUS_SSO`), which production never set, so the provider was
+ * live and the button was missing (BAM, 2026-12-17: "triage site doesnt have
+ * sign in witus button, it should"). The server page passes this down.
+ */
+export function witusSsoEnabled(): boolean {
+  return Boolean(getEnv().WITUS_OIDC_CLIENT_ID);
 }
 
 /**
