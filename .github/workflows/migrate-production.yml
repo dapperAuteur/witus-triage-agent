@@ -60,6 +60,12 @@ jobs:
           node-version: "22"
           cache: "npm"
 
+      # package-lock.json is written by npm 11 (the laptop). The Node 22 runner ships npm 10, whose
+      # `npm ci` rejects that lockfile ("Missing: esbuild@0.28.2 from lock file", runs of 2026-12-17).
+      # Install the npm that wrote the lockfile first; `npm ci` then installs exactly what it lists.
+      - name: Use the npm that wrote the lockfile
+        run: npm install -g npm@11
+
       - name: Install dependencies
         run: npm ci
 
