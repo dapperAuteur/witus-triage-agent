@@ -51,7 +51,6 @@ export default async function AdminPage() {
 function computeProviderKeyPresent(): Record<TriageLlmProvider, boolean> {
   const map: Record<TriageLlmProvider, boolean> = {
     ollama: true,
-    cerebras: Boolean(process.env.CEREBRAS_API_KEY),
     openrouter: Boolean(process.env.OPENROUTER_API_KEY),
     mistral: Boolean(process.env.MISTRAL_API_KEY),
     together: Boolean(process.env.TOGETHER_API_KEY),

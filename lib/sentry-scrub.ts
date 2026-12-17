@@ -14,10 +14,10 @@ import type { ErrorEvent } from "@sentry/nextjs";
  *     the keys a future form will use, and a body is never the thing that tells you why the code
  *     threw (the stack frame is). Losing it costs a little triage convenience; keeping it would
  *     copy a stranger's message into a third party's database.
- *  2. **LLM provider credentials.** The repo holds keys for seven providers plus LangSmith. A
+ *  2. **LLM provider credentials.** The repo holds keys for six providers plus LangSmith. A
  *     provider SDK that throws on a bad key frequently puts the key (or the whole `Authorization`
  *     header) into the error message, where no label is present to match on. So keys are also
- *     redacted BY SHAPE (`sk-`, `sk-ant-`, `csk-`, `AIza`, `lsv2_`, bare `Bearer`), unlabelled.
+ *     redacted BY SHAPE (`sk-`, `sk-ant-`, `AIza`, `lsv2_`, bare `Bearer`), unlabelled.
  *
  * DESIGN RULES (each one is here because the naive version of it fails)
  * --------------------------------------------------------------------
@@ -151,11 +151,6 @@ const SHAPE_RULES: ReadonlyArray<{ re: RegExp; replacement: string }> = [
   {
     re: /(^|[^A-Za-z0-9])sk-ant-[A-Za-z0-9_-]{8,}/g,
     replacement: "$1[redacted:anthropic-key]",
-  },
-  // Cerebras: csk-...
-  {
-    re: /(^|[^A-Za-z0-9])csk-[A-Za-z0-9_-]{8,}/g,
-    replacement: "$1[redacted:cerebras-key]",
   },
   // OpenAI and the OpenAI compatible providers we use (OpenRouter `sk-or-v1-...`, Together).
   {

@@ -1,9 +1,9 @@
 /**
  * Chat-model factory for the triage agent.
  *
- * The agent runs on **seven** providers — Anthropic / Google as paid options,
- * plus Ollama (local) and four hosted free tiers (Cerebras, OpenRouter,
- * Mistral, Together). The model id is picked **per graph node**. Which
+ * The agent runs on **six** providers: Anthropic / Google as paid options,
+ * plus Ollama (local) and three hosted free tiers (OpenRouter, Mistral,
+ * Together). The model id is picked **per graph node**. Which
  * provider and which model each node uses is runtime configuration
  * (`lib/settings.ts`), editable from the `/admin` dashboard — no redeploy.
  *
@@ -15,9 +15,7 @@
  *   1. `TRIAGE_LLM_PROVIDER` env var — a hard override (the accuracy eval
  *      relies on being able to pin the provider this way).
  *   2. the stored `app_settings.provider`.
- *   3. a default from whichever API key is present (paid first for backward
- *      compatibility; explicit env override is the way to default to a free
- *      provider).
+ *   3. `DEFAULT_PROVIDER` (Google Gemini), BAM's choice of 2026-12-15.
  */
 import { ChatAnthropic } from "@langchain/anthropic";
 import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
@@ -29,6 +27,7 @@ import { getEnv, requireEnv } from "@/lib/env";
 import { getSettings } from "@/lib/settings";
 import {
   DEFAULT_MODELS,
+  DEFAULT_PROVIDER,
   type TriageLlmProvider,
   type TriageNode,
 } from "./model-config";
@@ -37,12 +36,12 @@ export {
   ANTHROPIC_MODEL,
   GOOGLE_MODEL,
   OLLAMA_MODEL,
-  CEREBRAS_MODEL,
   OPENROUTER_MODEL,
   MISTRAL_MODEL,
   TOGETHER_MODEL,
   TRIAGE_NODES,
   TRIAGE_PROVIDERS,
+  DEFAULT_PROVIDER,
   PROVIDER_LABELS,
   PROVIDER_COST_CLASS,
   DEFAULT_MODELS,
@@ -55,52 +54,21 @@ export type {
 
 /** OpenAI-compatible endpoints, per provider. */
 const OPENAI_COMPATIBLE_BASE_URLS: Record<
-  "cerebras" | "openrouter" | "together",
+  "openrouter" | "together",
   string
 > = {
-  cerebras: "https://api.cerebras.ai/v1",
   openrouter: "https://openrouter.ai/api/v1",
   together: "https://api.together.xyz/v1",
 };
 
-const VALID_PROVIDERS: readonly TriageLlmProvider[] = [
-  "anthropic",
-  "google",
-  "ollama",
-  "cerebras",
-  "openrouter",
-  "mistral",
-  "together",
-];
-
 /**
- * Resolve the provider purely from the environment — the `TRIAGE_LLM_PROVIDER`
- * override, else whichever paid API key is present (backward compatible).
+ * Resolve the provider purely from the environment: the `TRIAGE_LLM_PROVIDER`
+ * override, else `DEFAULT_PROVIDER`. The Zod enum in `lib/env.ts` is built from
+ * `TRIAGE_PROVIDERS`, so `getEnv()` has already rejected any other value.
  * Callers that need the dashboard-stored provider go through `getSettings()`.
  */
 export function resolveProvider(): TriageLlmProvider {
-  const env = getEnv();
-
-  const explicit = env.TRIAGE_LLM_PROVIDER;
-  if (explicit && VALID_PROVIDERS.includes(explicit)) {
-    return explicit;
-  }
-  if (explicit) {
-    // Defensive: the Zod schema in env.ts should have caught this.
-    throw new Error(
-      `TRIAGE_LLM_PROVIDER must be one of ${VALID_PROVIDERS.join(", ")} ` +
-        `(got "${explicit}").`,
-    );
-  }
-
-  if (env.ANTHROPIC_API_KEY) return "anthropic";
-  if (env.GEMINI_API_KEY) return "google";
-
-  throw new Error(
-    "No LLM provider configured. Set TRIAGE_LLM_PROVIDER (e.g. ollama, " +
-      "cerebras, anthropic, google) or supply an ANTHROPIC_API_KEY / " +
-      "GEMINI_API_KEY.",
-  );
+  return getEnv().TRIAGE_LLM_PROVIDER ?? DEFAULT_PROVIDER;
 }
 
 /**
@@ -177,7 +145,6 @@ export async function buildChatModel(
         apiKey: requireEnv("MISTRAL_API_KEY"),
       });
 
-    case "cerebras":
     case "openrouter":
     case "together":
       return new ChatOpenAI({
@@ -186,11 +153,7 @@ export async function buildChatModel(
         maxTokens,
         maxRetries: MAX_RETRIES,
         apiKey: requireEnv(
-          provider === "cerebras"
-            ? "CEREBRAS_API_KEY"
-            : provider === "openrouter"
-              ? "OPENROUTER_API_KEY"
-              : "TOGETHER_API_KEY",
+          provider === "openrouter" ? "OPENROUTER_API_KEY" : "TOGETHER_API_KEY",
         ),
         configuration: { baseURL: OPENAI_COMPATIBLE_BASE_URLS[provider] },
       });

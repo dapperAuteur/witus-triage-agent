@@ -23,10 +23,11 @@ that triages that traffic: typed graph state, schema-validated tools, and a
 human-in-the-loop interrupt that **pauses the graph** until an operator approves. It is
 production code with a real database, real auth, and real failure handling, not a demo.
 
-It also runs on **two LLM providers from one codebase**: Gemini 2.5 Flash for
-development and CI, Claude Sonnet 4.6 for production. The provider is selected by
-environment, and an admin dashboard at `/admin` picks the model **per graph node**, so
-the same agent can be tested cheaply and tuned without a redeploy.
+It also runs on **six LLM providers from one codebase**: Google Gemini 2.5 Flash is the
+default, with Anthropic Claude Sonnet 4.6, Mistral, OpenRouter, Together AI and a local
+Ollama a dashboard setting away. The admin dashboard at `/admin` picks the provider and
+the model **per graph node**, so the same agent can be tested cheaply and tuned without
+a redeploy.
 
 A 4-lesson curriculum under [`docs/lessons/`](docs/lessons/README.md) teaches the
 patterns this repo demonstrates.
@@ -208,8 +209,8 @@ See `lib/silent-sso.ts` for the full design and its reasoning.
 | UI | Tailwind v4, hand-rolled components in the WitUS Inbox identity |
 | Testing | Vitest |
 
-The LLM provider is auto-detected from the keys present, or forced with
-`TRIAGE_LLM_PROVIDER`.
+The LLM provider is the one saved at `/admin` (Google Gemini when nothing is saved), or
+forced with `TRIAGE_LLM_PROVIDER`.
 
 ---
 
@@ -232,7 +233,7 @@ agent/
   state.ts          TriageState — the typed object that flows through it
   schemas.ts        Zod schemas; every payload type is z.infer of one
   checkpointer.ts   PostgresSaver — makes the interrupt durable
-  model.ts          Dual-provider chat-model factory
+  model.ts          Six-provider chat-model factory
   nodes/            classify · enrich · propose · humanApproval · execute · logRejection
   tools/            5 tools, each a tool() wrapper with a Zod schema
 app/
@@ -324,14 +325,14 @@ Stack, and switching vendors is a DSN change with no code change). It is **inert
 until a DSN is set**: with `SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN` unset, `init()`
 never runs, nothing is collected, and nothing is sent.
 
-Because this app triages **other people's** submissions and holds seven providers'
+Because this app triages **other people's** submissions and holds six providers'
 LLM keys, the `beforeSend` scrub in [`lib/sentry-scrub.ts`](lib/sentry-scrub.ts) is
 deliberately aggressive:
 
 - the **request body is dropped in full**, because it is a member of the public's message,
   and it is never what tells you why the code threw;
 - **provider keys are redacted by shape as well as by label** (`sk-`, `sk-ant-`,
-  `csk-`, `AIza`, `lsv2_`, `Bearer`, JWTs, connection-string credentials), because a
+  `AIza`, `lsv2_`, `Bearer`, JWTs, connection-string credentials), because a
   failing provider SDK often puts an unlabelled key straight into its error message;
 - cookies, auth headers and the HMAC signature headers are removed, `query_string`
   is scrubbed separately from `url`, and the whole query is dropped for

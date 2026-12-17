@@ -20,7 +20,6 @@ import {
 const FAKE = {
   anthropic: ["sk", "ant", "api03", `${"A".repeat(20)}9zQ`].join("-"),
   openai: ["sk", "proj", "b".repeat(30)].join("-"),
-  cerebras: ["csk", "c".repeat(24)].join("-"),
   google: ["A", "I", "z", "a"].join("") + `${"D".repeat(30)}_x1`,
   langsmith: ["lsv2", "pt", "e".repeat(28)].join("_"),
   jwt: [`ey${"J"}${"f".repeat(20)}`, "g".repeat(24), "h".repeat(18)].join("."),
@@ -95,7 +94,7 @@ describe("sentry-scrub: provider key shapes", () => {
   it("redacts every provider key shape we hold, unlabelled, in free text", () => {
     const text = [
       `authentication failed for ${FAKE.anthropic}`,
-      `retry used ${FAKE.openai} then ${FAKE.cerebras}`,
+      `retry used ${FAKE.openai}`,
       `google said no to ${FAKE.google}`,
       `langsmith ingest rejected ${FAKE.langsmith}`,
       `cookie carried ${FAKE.jwt}`,
@@ -106,7 +105,6 @@ describe("sentry-scrub: provider key shapes", () => {
 
     expect(out).not.toContain(FAKE.anthropic);
     expect(out).not.toContain(FAKE.openai);
-    expect(out).not.toContain(FAKE.cerebras);
     expect(out).not.toContain(FAKE.google);
     expect(out).not.toContain(FAKE.langsmith);
     expect(out).not.toContain(FAKE.jwt);

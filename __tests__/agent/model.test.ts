@@ -1,9 +1,10 @@
 /**
- * Tests for the 7-provider chat-model factory and the fallback parser.
+ * Tests for the six-provider chat-model factory, `resolveProvider`, and the
+ * fallback parser.
  *
  * `getSettings` is mocked so tests don't touch the real database; the dispatch
  * being verified is `buildChatModel`'s switch and `parseFallbackProviders`'s
- * normalisation. Each provider sets its API key in process.env so that
+ * normalization. Each provider sets its API key in process.env so that
  * `requireEnv` does not throw on construction.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -82,13 +83,6 @@ describe("buildChatModel — provider dispatch", () => {
     expect(model.constructor.name).toBe("ChatMistralAI");
   });
 
-  it("builds ChatOpenAI for cerebras", async () => {
-    process.env.CEREBRAS_API_KEY = "test-cerebras";
-    const { buildChatModel } = await mockedFactory("cerebras");
-    const model = await buildChatModel({ node: "classify" });
-    expect(model.constructor.name).toBe("ChatOpenAI");
-  });
-
   it("builds ChatOpenAI for openrouter", async () => {
     process.env.OPENROUTER_API_KEY = "test-openrouter";
     const { buildChatModel } = await mockedFactory("openrouter");
@@ -104,23 +98,43 @@ describe("buildChatModel — provider dispatch", () => {
   });
 
   it("throws when the required API key is missing for a hosted provider", async () => {
-    delete process.env.CEREBRAS_API_KEY;
-    const { buildChatModel } = await mockedFactory("cerebras");
+    delete process.env.OPENROUTER_API_KEY;
+    const { buildChatModel } = await mockedFactory("openrouter");
     await expect(buildChatModel({ node: "classify" })).rejects.toThrow(
-      /CEREBRAS_API_KEY/,
+      /OPENROUTER_API_KEY/,
     );
   });
 
-  it("honours the per-call provider override", async () => {
-    // Settings say anthropic, opts say cerebras — opts wins.
-    process.env.CEREBRAS_API_KEY = "test-cerebras";
+  it("honors the per-call provider override", async () => {
+    // Settings say anthropic, opts say openrouter: opts wins.
+    process.env.OPENROUTER_API_KEY = "test-openrouter";
     process.env.ANTHROPIC_API_KEY = "test-anthropic";
     const { buildChatModel } = await mockedFactory("anthropic");
     const model = await buildChatModel({
       node: "classify",
-      provider: "cerebras",
+      provider: "openrouter",
     });
     expect(model.constructor.name).toBe("ChatOpenAI");
+  });
+});
+
+describe("resolveProvider", () => {
+  it("is google when TRIAGE_LLM_PROVIDER is unset, whatever keys are present", async () => {
+    process.env.ANTHROPIC_API_KEY = "test-anthropic";
+    const { resolveProvider } = await mockedFactory("google");
+    expect(resolveProvider()).toBe("google");
+  });
+
+  it("honors TRIAGE_LLM_PROVIDER", async () => {
+    process.env.TRIAGE_LLM_PROVIDER = "mistral";
+    const { resolveProvider } = await mockedFactory("google");
+    expect(resolveProvider()).toBe("mistral");
+  });
+
+  it("rejects cerebras in TRIAGE_LLM_PROVIDER with a named error", async () => {
+    process.env.TRIAGE_LLM_PROVIDER = "cerebras";
+    const { resolveProvider } = await mockedFactory("google");
+    expect(() => resolveProvider()).toThrow(/TRIAGE_LLM_PROVIDER/);
   });
 });
 
@@ -141,8 +155,8 @@ describe("parseFallbackProviders", () => {
 
   it("trims whitespace and lowercases", async () => {
     const { parseFallbackProviders } = await import("@/agent/with-fallback");
-    expect(parseFallbackProviders(" Cerebras , OpenRouter ")).toEqual([
-      "cerebras",
+    expect(parseFallbackProviders(" Together , OpenRouter ")).toEqual([
+      "together",
       "openrouter",
     ]);
   });

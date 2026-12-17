@@ -44,10 +44,12 @@ hamburger on mobile. User-facing help lives at `/help` (`app/help/page.tsx`), mi
 
 - **Stack:** Next.js 16 (app router, root `app/`), TypeScript strict, `@langchain/langgraph`,
   Drizzle ORM on node-postgres (`pg`), NextAuth v4, Tailwind v4, Vitest.
-- **LLM:** dual-provider via `agent/model.ts`. **Gemini 2.5 Flash** (`@langchain/google-genai`,
-  `GEMINI_API_KEY`) for testing; **Claude Sonnet 4.6** (`@langchain/anthropic`,
-  `ANTHROPIC_API_KEY`, model id `claude-sonnet-4-6`) for production/launch. Provider is
-  auto-detected from the keys, or forced with `TRIAGE_LLM_PROVIDER`.
+- **LLM:** six providers via `agent/model.ts` (Google Gemini, Anthropic Claude, Mistral,
+  OpenRouter, Together AI, local Ollama). The default is **Gemini 2.5 Flash**
+  (`@langchain/google-genai`, `GEMINI_API_KEY`); **Claude Sonnet 4.6** (`@langchain/anthropic`,
+  `ANTHROPIC_API_KEY`, model id `claude-sonnet-4-6`) is the paid option for quality runs. The
+  provider and the model per node are saved from `/admin` (`app_settings`); `TRIAGE_LLM_PROVIDER`
+  forces one. Cerebras was removed 2026-12-15 (no ongoing free tier; it retired the model in use).
 - **DB:** this repo owns its **own** Neon/Postgres instance — per the ecosystem rule,
   databases are never shared across apps. It mirrors the Inbox `submission` table so it
   can run standalone on a fresh local Postgres; submissions arrive via the signed webhook

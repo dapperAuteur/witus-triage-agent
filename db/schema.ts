@@ -207,7 +207,10 @@ export const verificationTokens = pgTable(
 
 export const appSettings = pgTable("app_settings", {
   id: text("id").primaryKey().default("singleton"),
-  // 'anthropic' | 'google'. TRIAGE_LLM_PROVIDER env, if set, overrides this.
+  // One of TRIAGE_PROVIDERS (agent/model-config.ts); a stored value this build
+  // no longer knows resolves to DEFAULT_PROVIDER (lib/settings.ts), and the
+  // TRIAGE_LLM_PROVIDER env, if set, overrides it. The column default is never
+  // used (every save writes a provider), so it stays as migrated.
   provider: text("provider").notNull().default("anthropic"),
   // Record<provider, Record<node, modelId>>.
   models: jsonb("models").notNull().default({}),
