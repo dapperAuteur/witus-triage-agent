@@ -172,8 +172,9 @@ to a hamburger on small screens.
 
 ### Ecosystem SSO ("Sign in with WitUS")
 
-Entirely optional, and completely dark unless `WITUS_OIDC_CLIENT_ID` is set (plus
-`NEXT_PUBLIC_WITUS_SSO` for the client-rendered button). When it is configured:
+Entirely optional, and completely dark unless `WITUS_OIDC_CLIENT_ID` is set. The button, the
+provider and the silent probe all follow that one variable (since 2026-12-17; the public flag
+`NEXT_PUBLIC_WITUS_SSO` is no longer read). When it is configured:
 
 - **"Continue as ..."** — the sign-in page renders immediately as it always did, and asks
   the WitUS IdP in parallel whether this browser already has an ecosystem session. If it
