@@ -76,4 +76,8 @@ jobs:
       - name: Run @smoke tests against production
         run: npx playwright test --grep "@smoke" --project=desktop
         env:
-          PLAYWRIGHT_BASE_URL: ${{ github.event.deployment_status.environment_url }}
+          # The deployment's environment_url is the *.vercel.app address, which Vercel Deployment Protection
+          # answers with an HTML sign-in page (HTTP 200) for every path, so /api/health is not JSON and a
+          # missing page is not 404 (runs of 2026-12-17 and 2026-12-18). Production is reachable without
+          # protection only on its own domain (the Vercel project's Domains tab), so smoke tests go there.
+          PLAYWRIGHT_BASE_URL: https://triage.agent.witus.online
